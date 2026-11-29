@@ -1,8 +1,1941 @@
+// User-provided Symbiote attack atlas. The source PNG is never altered.
+let symbioteUserAtlasV709=new Image();
+const symbioteUserAtlasReadyV709=new Promise(resolve=>{symbioteUserAtlasV709.onload=()=>resolve(true);symbioteUserAtlasV709.onerror=()=>{console.warn('Symbiote attack atlas failed; keep standing sprite');resolve(false)};symbioteUserAtlasV709.src='assets/df69ea74b5d16463030c3ea2dbb42a88d017e109b5fa81cdcecb93d4fc7a3406.png';});
+const SYMBIOTE_USER_RECTS_V709=Object.freeze([[0,0,397,397,20,20],[397,0,396,397,20,26],[793,0,397,397,20,27],[1190,0,396,397,20,27],[1586,0,397,397,20,29],[0,397,404,396,20,13],[404,397,408,396,27,14],[812,397,378,396,39,13],[1190,397,396,396,20,9],[1586,397,397,396,20,7]].map(Object.freeze));
+// One constant lightness curve for all ten supplied frames, computed against
+// the existing idle sprite. Applied only once to each shared render canvas;
+// the original PNG, alpha values, shape, positions and animation remain intact.
+const SYMBIOTE_LIGHT_KNOTS_V710=Object.freeze([[0,0],[15,1],[27,5],[39,11],[58,24],[73,37],[87,54],[105,77],[125,103],[147,127],[169,148],[192,171],[207,189],[237,232],[255,255]]);
+const SYMBIOTE_LIGHT_LUT_V710=(()=>{const a=new Float32Array(256),k=SYMBIOTE_LIGHT_KNOTS_V710;let j=0;for(let i=0;i<256;i++){while(j<k.length-2&&i>k[j+1][0])j++;const p=k[j],q=k[j+1];a[i]=p[1]+(q[1]-p[1])*(i-p[0])/(q[0]-p[0]);}return a;})();
+function symbioteMatchIdleLightV710(c){
+ const g=c.getContext('2d'),img=g.getImageData(0,0,c.width,c.height),p=img.data;
+ for(let i=0;i<p.length;i+=4){
+  if(!p[i+3])continue;const lum=.2126*p[i]+.7152*p[i+1]+.0722*p[i+2];if(lum<.001)continue;
+  const k=Math.max(0,Math.min(255,Math.round(lum))),scale=SYMBIOTE_LIGHT_LUT_V710[k]/lum;
+  p[i]=Math.min(255,Math.round(p[i]*scale));p[i+1]=Math.min(255,Math.round(p[i+1]*scale));p[i+2]=Math.min(255,Math.round(p[i+2]*scale));
+ }
+ g.putImageData(img,0,0);return c;
+}
+function symbioteUserSpriteV709(i,fallback){
+ if(!symbioteUserAtlasV709.naturalWidth)return fallback;
+ const r=SYMBIOTE_USER_RECTS_V709[i],c=document.createElement('canvas');c.width=440;c.height=440;
+ c.getContext('2d').drawImage(symbioteUserAtlasV709,r[0],r[1],r[2],r[3],r[4],r[5],r[2],r[3]);
+ try{symbioteMatchIdleLightV710(c)}catch(err){console.warn('Symbiote light matching unavailable',err)}
+ // One common scale and offset for every pose; no frame-specific resizing.
+ c._basicRenderScaleV698=1.33;c._basicYOffsetRatioV698=.015;return c;
+}
+// User-supplied 10-frame Spitter sheet; common scale preserves idle size.
+let spitterUserAtlasV705=new Image();
+const spitterUserAtlasReadyV705=new Promise(resolve=>{spitterUserAtlasV705.onload=()=>resolve(true);spitterUserAtlasV705.onerror=()=>{console.warn('Spitter attack atlas failed; keep standing sprite');resolve(false)};spitterUserAtlasV705.src='assets/0e9a0d9a8655e175a0bf89f8cb606694a77a436e279f365af5d288a75ed53f65.png';});
+// Correct only the existing Spitter attack cells when their canvases are built.
+// This never changes the supplied source atlas or any sprite coordinates.
+function spitterUserColorFixV706(canvas){
+ const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,im=ctx.getImageData(0,0,w,h),p=im.data,n=w*h;
+ const original=new Uint8ClampedArray(p),dist=new Uint16Array(n);
+ for(let k=0;k<n;k++)dist[k]=original[k*4+3]<20?0:999;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=y*w+x;if(dist[i]===0)continue;let d=dist[i];
+  if(x)d=Math.min(d,dist[i-1]+1);if(y)d=Math.min(d,dist[i-w]+1);
+  if(x&&y)d=Math.min(d,dist[i-w-1]+1);if(x+1<w&&y)d=Math.min(d,dist[i-w+1]+1);
+  dist[i]=d;
+ }
+ for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){
+  const i=y*w+x;if(dist[i]===0)continue;let d=dist[i];
+  if(x+1<w)d=Math.min(d,dist[i+1]+1);if(y+1<h)d=Math.min(d,dist[i+w]+1);
+  if(x+1<w&&y+1<h)d=Math.min(d,dist[i+w+1]+1);if(x&&y+1<h)d=Math.min(d,dist[i+w-1]+1);
+  dist[i]=d;
+ }
+ const knots=[
+  [[0,0],[35,10],[74,35],[102,65],[149,127],[188,178],[210,207],[255,255]],
+  [[0,0],[35,11],[60,33],[104,89],[149,151],[177,186],[255,255]],
+  [[0,0],[28,8],[51,27],[85,65],[133,131],[164,172],[255,255]]
+ ];
+ const curves=knots.map(pairs=>{const a=new Uint8Array(256);let j=0;
+  for(let v=0;v<256;v++){while(j+1<pairs.length-1&&v>pairs[j+1][0])j++;
+   const [x0,y0]=pairs[j],[x1,y1]=pairs[j+1];a[v]=Math.round(y0+(v-x0)*(y1-y0)/(x1-x0));}return a;
+ });
+ const clamp=v=>Math.max(0,Math.min(1,v));
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=y*w+x,k=i*4,a=original[k+3];if(!a)continue;
+  let r=original[k],g=original[k+1],b=original[k+2];
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),lum=(r+g+b)/3;
+  const nearEdge=clamp((6-dist[i])/4),pale=clamp((lum-125)/80)*clamp((64-(mx-mn))/42),fringe=nearEdge*pale;
+  if(fringe>.015){
+   let best=-1,bestD=1e9;
+   for(let yy=Math.max(0,y-5);yy<=Math.min(h-1,y+5);yy++)for(let xx=Math.max(0,x-5);xx<=Math.min(w-1,x+5);xx++){
+    const j=yy*w+xx,q=j*4,dr=original[q],dg=original[q+1],db=original[q+2],max=Math.max(dr,dg,db),min=Math.min(dr,dg,db);
+    if(original[q+3]<220||dist[j]<2||(max+min>370&&max-min<25))continue;
+    const d=(xx-x)*(xx-x)+(yy-y)*(yy-y);if(d<bestD){best=j;bestD=d;}
+   }
+   if(best>=0){const q=best*4,f=.9*fringe;r=r*(1-f)+original[q]*f;g=g*(1-f)+original[q+1]*f;b=b*(1-f)+original[q+2]*f;
+    p[k+3]=Math.round(a*(1-.78*fringe));}
+  }
+  p[k]=curves[0][Math.max(0,Math.min(255,Math.round(r)))];
+  p[k+1]=curves[1][Math.max(0,Math.min(255,Math.round(g)))];
+  p[k+2]=curves[2][Math.max(0,Math.min(255,Math.round(b)))];
+ }
+ ctx.putImageData(im,0,0);
+}
+
+// Extra cleanup only near the transparent silhouette of approved Spitter frames.
+// Work on the prepared canvas once; never rewrite the original atlas.
+function spitterFringeFixV707(canvas){
+ const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,im=ctx.getImageData(0,0,w,h),p=im.data,n=w*h;
+ const original=new Uint8ClampedArray(p),dist=new Uint16Array(n);
+ for(let i=0;i<n;i++)dist[i]=original[i*4+3]<20?0:999;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=y*w+x;if(!dist[i])continue;let d=dist[i];
+  if(x)d=Math.min(d,dist[i-1]+1);if(y)d=Math.min(d,dist[i-w]+1);
+  if(x&&y)d=Math.min(d,dist[i-w-1]+1);if(x+1<w&&y)d=Math.min(d,dist[i-w+1]+1);dist[i]=d;
+ }
+ for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){
+  const i=y*w+x;if(!dist[i])continue;let d=dist[i];
+  if(x+1<w)d=Math.min(d,dist[i+1]+1);if(y+1<h)d=Math.min(d,dist[i+w]+1);
+  if(x+1<w&&y+1<h)d=Math.min(d,dist[i+w+1]+1);if(x&&y+1<h)d=Math.min(d,dist[i+w-1]+1);dist[i]=d;
+ }
+ // Propagate nearest interior colors outwards once instead of searching a
+ // 13x13 neighborhood for every fringe pixel. Limit reach to six pixels.
+ const nearest=new Int32Array(n),queue=new Int32Array(n);nearest.fill(-1);let head=0,tail=0;
+ for(let i=0;i<n;i++){
+  const q=i*4,r=original[q],g=original[q+1],b=original[q+2],max=Math.max(r,g,b),min=Math.min(r,g,b),l=(r+g+b)/3;
+  if(original[q+3]>=220&&dist[i]>=2&&!(l>140&&max-min<65)){nearest[i]=i;queue[tail++]=i;}
+ }
+ while(head<tail){
+  const i=queue[head++],x=i%w,y=(i/w)|0,src=nearest[i],sx=src%w,sy=(src/w)|0;
+  if(Math.max(Math.abs(x-sx),Math.abs(y-sy))>=6)continue;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+   if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;if(xx<0||xx>=w||yy<0||yy>=h)continue;
+   const j=yy*w+xx;if(nearest[j]!==-1)continue;nearest[j]=src;queue[tail++]=j;
+  }
+ }
+ const clamp=v=>Math.max(0,Math.min(1,v));
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=y*w+x,k=i*4,a=original[k+3];if(!a||dist[i]>3)continue;
+  const r=original[k],g=original[k+1],b=original[k+2],hi=Math.max(r,g,b),lo=Math.min(r,g,b),lum=(r+g+b)/3;
+  const pale=clamp((lum-110)/60)*clamp((90-(hi-lo))/60)*clamp((4-dist[i])/2);
+  if(pale<.05)continue;
+  const best=nearest[i];
+  if(best>=0){const q=best*4,f=.90*pale;
+   p[k]=Math.round(r*(1-f)+original[q]*f);p[k+1]=Math.round(g*(1-f)+original[q+1]*f);p[k+2]=Math.round(b*(1-f)+original[q+2]*f);
+  }
+  const outA=Math.round(a*(1-.67*pale));p[k+3]=outA<12?0:outA;
+ }
+ ctx.putImageData(im,0,0);
+}
+
+function spitterUserSpriteV705(i,fallback){
+ if(!spitterUserAtlasV705.naturalWidth)return fallback;
+ const canvas=document.createElement('canvas');canvas.width=154;canvas.height=154;
+ canvas.getContext('2d').drawImage(spitterUserAtlasV705,(i%5)*154,Math.floor(i/5)*154,154,154,0,0,154,154);
+ try{spitterUserColorFixV706(canvas)}catch(err){console.warn('Spitter color correction unavailable',err)}
+ try{spitterFringeFixV707(canvas)}catch(err){console.warn('Spitter fringe cleanup unavailable',err)}
+ canvas._basicRenderScaleV698=1.223;canvas._basicYOffsetRatioV698=-.018;return canvas;
+}
+const BRUTE_USER_ATTACK_RATE_V704=1.10;
+const {bruteUserFrameAtV702}=(()=>{const module=undefined;
+/* User-supplied ten-frame sheet. V701 owns the attack clock and damage. */
+'use strict';
+const BRUTE_USER_FRAME_DURATIONS_MS=Object.freeze([159,141,124,124,71,62,97,106,141,175]);
+function bruteUserFrameAtV702(seconds){
+ let ms=Number.isFinite(seconds)?Math.max(0,seconds)*1000*BRUTE_USER_ATTACK_RATE_V704:0;
+ for(let i=0;i<BRUTE_USER_FRAME_DURATIONS_MS.length;i++){
+  if(ms+1e-7<BRUTE_USER_FRAME_DURATIONS_MS[i])return i;
+  ms-=BRUTE_USER_FRAME_DURATIONS_MS[i];
+ }
+ return BRUTE_USER_FRAME_DURATIONS_MS.length-1;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={BRUTE_USER_FRAME_DURATIONS_MS,bruteUserFrameAtV702};
+
+return {bruteUserFrameAtV702};})();
+let bruteUserAtlasImageV702=new Image();
+const bruteUserAtlasReadyV702=new Promise(resolve=>{bruteUserAtlasImageV702.onload=()=>resolve(true);bruteUserAtlasImageV702.onerror=()=>{console.warn('Brute atlas failed; use existing standing sprite');resolve(false)};bruteUserAtlasImageV702.src='assets/246552873dacf803f530a992bcfff82f64a16cff8a773cafc29723b56558f91d.png';});
+function bruteUserSpriteV702(i,fallback){
+ if(!bruteUserAtlasImageV702.naturalWidth)return fallback;
+ const canvas=document.createElement('canvas');canvas.width=192;canvas.height=175;const g=canvas.getContext('2d');g.imageSmoothingEnabled=true;
+ g.drawImage(bruteUserAtlasImageV702,(i%5)*274,Math.floor(i/5)*250,274,250,0,0,192,175);
+ // One constant for every frame: calibrates the sheet's transparent margins
+ // against the existing brute height; no per-frame or non-uniform scaling.
+ canvas._basicRenderScaleV698=1.062;canvas._basicYOffsetRatioV698=0;return canvas;
+}
+const {runnerLungeDistanceV701,runnerLungeVelocityV701,runnerBitePoseV701,runnerAttackRotationV701,makeRunnerBiteFrameV701,RUNNER_WALK_FRAMES_V701,makeRunnerWalkBlendV701}=(()=>{const module=undefined;
+/* Actual world-space runner lunge; rendering does not teleport the body. */
+'use strict';
+const RUNNER_LUNGE_START_V701=.24;
+const RUNNER_LUNGE_CONTACT_V701=.54;
+const RUNNER_LUNGE_RECOIL_START_V701=.60;
+const RUNNER_LUNGE_RECOIL_END_V701=.86;
+const RUNNER_LUNGE_MAX_BODY_LENGTHS_V701=2;
+const RUNNER_LUNGE_RECOIL_FRACTION_V701=.12;
+function runnerEaseV701(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+function runnerLungeProgressV701(progress){
+ const p=Math.max(0,Math.min(1,Number(progress)||0));
+ const forward=runnerEaseV701((p-RUNNER_LUNGE_START_V701)/(RUNNER_LUNGE_CONTACT_V701-RUNNER_LUNGE_START_V701));
+ const recoil=runnerEaseV701((p-RUNNER_LUNGE_RECOIL_START_V701)/(RUNNER_LUNGE_RECOIL_END_V701-RUNNER_LUNGE_RECOIL_START_V701));
+ return forward-RUNNER_LUNGE_RECOIL_FRACTION_V701*recoil;
+}
+function runnerLungeDistanceV701(bodyLength,initialDistance,contactDistance){
+ const size=Math.max(0,Number(bodyLength)||0),remaining=Math.max(0,(Number(initialDistance)||0)-(Number(contactDistance)||0));
+ return Math.min(size*RUNNER_LUNGE_MAX_BODY_LENGTHS_V701,remaining);
+}
+function runnerLungeVelocityV701(previousProgress,nextProgress,distance,dt,slow=1){
+ if(!(dt>0))return 0;
+ return (runnerLungeProgressV701(nextProgress)-runnerLungeProgressV701(previousProgress))*Math.max(0,distance)*Math.max(0,Math.min(1,slow))/dt;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={RUNNER_LUNGE_START_V701,RUNNER_LUNGE_CONTACT_V701,RUNNER_LUNGE_MAX_BODY_LENGTHS_V701,runnerLungeProgressV701,runnerLungeDistanceV701,runnerLungeVelocityV701};
+
+/* Runner basic bite: normalized shared timing for body, legs, head and jaw.
+ * Positive bodyX/headX means toward the target, bodyY/headY means down.
+ * Rear-leg loading is positive; push-off extends the leg into negatives.
+ */
+'use strict';
+const RUNNER_BITE_FIELDS_V701=Object.freeze([
+ 'bodyX','bodyY','stretch','headX','headY','jaw','foreFold','rearLoad','landing'
+]);
+const RUNNER_BITE_KEYS_V701=Object.freeze([
+ // t      bodyX  bodyY stretch headX headY  jaw  fore  rear  landing
+ [0,        0,     0,     0,     0,    0,    0,   0,    0,    0],
+ [.08,    -.025,  .016, -.035, -.024, .025, .35, .32,  .20,   0],
+ [.18,    -.055,  .040, -.060, -.050, .040, .92, .75,  .75,   0],
+ [.24,    -.060,  .045, -.040, -.048, .040, 1.0, .80,  .90,   0],
+ [.36,    -.010,  .012,  .100,  .025, .005, 1.0, .48, -.35,   0],
+ [.50,     .018, -.004,  .160,  .060,-.010, .94, .20, -.70,   0],
+ [.54,     .035,  .000,  .120,  .075, .005, .08, .08, -.90,   0],
+ [.60,     .030,  .010,  .050,  .065, .025, .00, .12, -.60,  .32],
+ [.70,     .005,  .035,  .000,  .020, .045, .05, .50, -.10, 1.0],
+ [.82,    -.008,  .016, -.020, -.010, .035, .12, .25,  .05,  .50],
+ [.91,    -.003,  .005,  .000, -.003, .005, .04, .06,  .02,  .10],
+ [1,        0,     0,     0,     0,    0,    0,   0,    0,    0]
+]);
+function runnerSlopeV701(keys,i,c){
+ if(i===0||i===keys.length-1)return 0;
+ const before=(keys[i][c]-keys[i-1][c])/(keys[i][0]-keys[i-1][0]);
+ const after=(keys[i+1][c]-keys[i][c])/(keys[i+1][0]-keys[i][0]);
+ return before*after<=0?0:2*before*after/(before+after);
+}
+function runnerBitePoseV701(progress){
+ const p=Math.max(0,Math.min(1,Number(progress)||0)),keys=RUNNER_BITE_KEYS_V701;
+ let i=0;while(i<keys.length-2&&p>keys[i+1][0])i++;
+ const a=keys[i],b=keys[i+1],span=b[0]-a[0],u=(p-a[0])/span;
+ const h00=2*u*u*u-3*u*u+1,h10=u*u*u-2*u*u+u,h01=-2*u*u*u+3*u*u,h11=u*u*u-u*u;
+ const pose={progress:p};
+ for(let c=1;c<a.length;c++){
+  const value=h00*a[c]+h10*span*runnerSlopeV701(keys,i,c)+h01*b[c]+h11*span*runnerSlopeV701(keys,i+1,c);
+  pose[RUNNER_BITE_FIELDS_V701[c-1]]=Math.max(Math.min(a[c],b[c]),Math.min(Math.max(a[c],b[c]),value));
+ }
+ return pose;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={RUNNER_BITE_FIELDS_V701,RUNNER_BITE_KEYS_V701,runnerBitePoseV701};
+
+/* Turn the runner's original forward axis toward its locked bite direction. */
+'use strict';
+const RUNNER_SOURCE_FORWARD_ANGLE_V701=.72;
+function runnerFacingEaseV701(v){v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
+function runnerAttackRotationV701(aimX,aimY,progress){
+ if(!Number.isFinite(aimX)||!Number.isFinite(aimY)||Math.hypot(aimX,aimY)<1e-8)return 0;
+ const p=Math.max(0,Math.min(1,Number(progress)||0)),direction=Math.atan2(aimY,aimX);
+ const sourceAngle=aimX<0?Math.PI-RUNNER_SOURCE_FORWARD_ANGLE_V701:RUNNER_SOURCE_FORWARD_ANGLE_V701;
+ const delta=Math.atan2(Math.sin(direction-sourceAngle),Math.cos(direction-sourceAngle));
+ const turnIn=runnerFacingEaseV701(p/.24),turnOut=runnerFacingEaseV701((1-p)/.14);
+ return delta*Math.min(turnIn,turnOut);
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={RUNNER_SOURCE_FORWARD_ANGLE_V701,runnerAttackRotationV701};
+
+/* Source-pixel articulated runner legs. Built once per shared attack frame. */
+'use strict';
+const RUNNER_FORE_LEGS_V701=Object.freeze([
+ {root:[.46,.51],sign:-1,shape:[[.41,.48],[.50,.47],[.54,.54],[.50,.63],[.56,.67],[.66,.73],[.72,.84],[.73,.96],[.68,1.03],[.59,.98],[.52,.86],[.47,.79],[.39,.72],[.35,.65],[.34,.58],[.37,.52]]},
+ {root:[.81,.45],sign:1,shape:[[.77,.40],[.84,.40],[.88,.45],[.91,.51],[.96,.57],[1.02,.71],[1.02,.84],[.94,.83],[.90,.74],[.86,.65],[.80,.57],[.76,.52]]}
+]);
+function runnerPartPathV701(g,points,w,h){g.beginPath();g.moveTo(points[0][0]*w,points[0][1]*h);for(let i=1;i<points.length;i++)g.lineTo(points[i][0]*w,points[i][1]*h);g.closePath();}
+function makeRunnerLimbsV701(src,pose){
+ const w=src.width,h=src.height,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(src,0,0);
+ const amount=Math.max(0,Math.min(1,pose.foreFold||0))*(1-.82*Math.max(0,Math.min(1,pose.landing||0)));
+ if(amount<1e-5)return c;
+ for(const part of RUNNER_FORE_LEGS_V701){
+  const layer=document.createElement('canvas');layer.width=w;layer.height=h;const q=layer.getContext('2d');q.save();runnerPartPathV701(q,part.shape,w,h);q.clip();q.drawImage(src,0,0);q.restore();
+  g.save();g.globalCompositeOperation='destination-out';runnerPartPathV701(g,part.shape,w,h);g.fill();g.restore();
+  const x=part.root[0]*w,y=part.root[1]*h;
+  g.save();g.translate(x,y);g.rotate(part.sign*.16*amount);g.translate(-x,-y);g.drawImage(layer,0,0);g.restore();
+  g.save();g.beginPath();g.ellipse(x,y,.06*w,.055*h,0,0,Math.PI*2);g.clip();g.drawImage(src,0,0);g.restore();
+ }
+ return c;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={RUNNER_FORE_LEGS_V701,makeRunnerLimbsV701};
+
+/* Move the two existing mouth pincers about their original attachment points.
+ * Uses only original pixels and keeps the original jaw artwork on disk. */
+'use strict';
+const RUNNER_MANDIBLES_V701=Object.freeze([
+ {hinge:[179/256,159/241],angle:.34,shape:[[172,156],[185,158],[192,164],[203,182],[202,186],[193,183],[183,176],[176,172],[170,165]].map(([x,y])=>[x/256,y/241])},
+ {hinge:[205/256,151/241],angle:-.28,shape:[[202,148],[211,148],[213,159],[213,174],[208,184],[204,185],[202,177],[202,164]].map(([x,y])=>[x/256,y/241])}
+]);
+function runnerJawPathV701(g,points,w,h){g.beginPath();g.moveTo(points[0][0]*w,points[0][1]*h);for(let i=1;i<points.length;i++)g.lineTo(points[i][0]*w,points[i][1]*h);g.closePath();}
+function makeRunnerMouthV701(source,pose){
+ const w=source.width,h=source.height,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(source,0,0);
+ const open=Math.max(0,Math.min(1,Number(pose?.jaw)||0));if(open<1e-5)return c;
+ for(const part of RUNNER_MANDIBLES_V701){
+  const layer=document.createElement('canvas');layer.width=w;layer.height=h;const q=layer.getContext('2d');
+  q.save();runnerJawPathV701(q,part.shape,w,h);q.clip();q.drawImage(source,0,0);q.restore();
+  g.save();g.globalCompositeOperation='destination-out';runnerJawPathV701(g,part.shape,w,h);g.fill();g.restore();
+  const x=part.hinge[0]*w,y=part.hinge[1]*h;
+  g.save();g.translate(x,y);g.rotate(part.angle*open);g.translate(-x,-y);g.drawImage(layer,0,0);g.restore();
+  g.save();g.beginPath();g.ellipse(x,y,.030*w,.030*h,0,0,Math.PI*2);g.clip();g.drawImage(source,0,0);g.restore();
+ }
+ return c;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={RUNNER_MANDIBLES_V701,makeRunnerMouthV701};
+
+/* Source-pixel runner rig. Frames are prepared once and shared by the game. */
+'use strict';
+const runnerLimbsV701=(typeof module!=='undefined'&&module.exports)?require('./runner-limbs.js').makeRunnerLimbsV701:makeRunnerLimbsV701;
+const runnerMouthV701=(typeof module!=='undefined'&&module.exports)?require('./runner-mouth.js').makeRunnerMouthV701:makeRunnerMouthV701;
+const runnerRigCacheV701=new WeakMap();
+const clampRunnerV701=x=>Math.max(0,Math.min(1,x));
+const smoothRunnerV701=x=>{x=clampRunnerV701(x);return x*x*(3-2*x)};
+function runnerFalloffV701(x,y,cx,cy,rx,ry){
+ const d=Math.hypot((x-cx)/rx,(y-cy)/ry);return 1-smoothRunnerV701(d);
+}
+function runnerRigFieldsV701(src){
+ if(runnerRigCacheV701.has(src))return runnerRigCacheV701.get(src);
+ const w=src.width,h=src.height,px=Math.ceil(w*.18),py=Math.ceil(h*.16),W=w+px*2,H=h+py*2;
+ const pixels=new Uint8ClampedArray(W*H*4),g=src.getContext('2d',{willReadFrequently:true}),original=g.getImageData(0,0,w,h).data;
+ for(let y=0;y<h;y++)pixels.set(original.subarray(y*w*4,(y+1)*w*4),((y+py)*W+px)*4);
+ const fields=new Float32Array(W*H*7);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const nx=(x-px)/w,ny=(y-py)/h,i=(y*W+x)*7;
+  // Planted hind foot and opposite front foot stabilize the animal. The
+  // near front foot becomes planted when absorbing the landing.
+  const back=runnerFalloffV701(nx,ny,.013,.62,.13,.15);
+  const farFoot=runnerFalloffV701(nx,ny,.98,.79,.12,.15);
+  const nearFoot=runnerFalloffV701(nx,ny,.65,.96,.12,.15);
+  const body=1-back;
+  const farLimb=smoothRunnerV701((nx-.79)/.09)*smoothRunnerV701((ny-.42)/.13);
+  const head=smoothRunnerV701((nx-.47)/.25)*smoothRunnerV701((ny-.34)/.20)*(1-.72*farLimb);
+  const nearLeg=smoothRunnerV701((ny-.52)/.16)*smoothRunnerV701((nx-.34)/.10)*(1-smoothRunnerV701((nx-.67)/.08));
+  const farLeg=farLimb*smoothRunnerV701((ny-.50)/.15);
+  const rear=runnerFalloffV701(nx,ny,.19,.36,.17,.20)*(1-back);
+  // The original mandibles move apart and then meet. No new teeth are drawn.
+  const jawLeft=runnerFalloffV701(nx,ny,.744,.695,.075,.095)*smoothRunnerV701((ny-.605)/.075);
+  const jawRight=runnerFalloffV701(nx,ny,.813,.695,.050,.095)*smoothRunnerV701((ny-.605)/.075);
+  fields[i]=body;fields[i+1]=head;fields[i+2]=Math.max(nearLeg,farLeg);fields[i+3]=rear;
+  fields[i+4]=jawLeft;fields[i+5]=jawRight;fields[i+6]=nearFoot;
+ }
+ const rig={w,h,px,py,W,H,pixels,fields};runnerRigCacheV701.set(src,rig);return rig;
+}
+function makeRunnerBiteFrameV701(src,pose){
+ const R=runnerRigFieldsV701(src),{w,h,px,py,W,H,fields}=R;
+ const c=document.createElement('canvas');c.width=W;c.height=H;
+ c._basicRenderScaleV698=Math.max(W,H)/Math.max(w,h);c._basicYOffsetRatioV698=0;
+ const g=c.getContext('2d',{willReadFrequently:true});
+ if(!pose||Math.abs(pose.bodyX)+Math.abs(pose.bodyY)+Math.abs(pose.stretch)+Math.abs(pose.headX)+Math.abs(pose.headY)+Math.abs(pose.jaw)+Math.abs(pose.foreFold)+Math.abs(pose.rearLoad)+Math.abs(pose.landing)<1e-8){g.drawImage(src,px,py);return c;}
+ const articulated=runnerMouthV701(runnerLimbsV701(src,pose),pose),limbPixels=articulated.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data,pixels=new Uint8ClampedArray(W*H*4);
+ for(let y=0;y<h;y++)pixels.set(limbPixels.subarray(y*w*4,(y+1)*w*4),((y+py)*W+px)*4);
+ const image=g.createImageData(W,H),dst=image.data;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const n=y*W+x,i=n*7,k=n*4,body=fields[i]*(1-fields[i+6]*(pose.landing||0)),head=fields[i+1],fore=fields[i+2],rear=fields[i+3],jawL=fields[i+4],jawR=fields[i+5];
+  const f=(pose.foreFold||0)*(1-.94*(pose.landing||0)),j=pose.jaw||0;
+  const dx=w*(.55*(pose.bodyX||0)*body+(.58*(pose.headX||0)+(pose.stretch||0)*.055)*head-.012*f*fore+.030*(pose.rearLoad||0)*rear-.003*j*jawL+.003*j*jawR);
+  const dy=h*(.65*(pose.bodyY||0)*body+(.55*(pose.headY||0)+.18*(pose.headX||0))*head-.018*f*fore+.025*(pose.rearLoad||0)*rear+.003*j*(jawL+jawR));
+  const sx=x-dx,sy=y-dy;if(sx<0||sy<0||sx>=W-1||sy>=H-1)continue;
+  const x0=Math.floor(sx),y0=Math.floor(sy),fx=sx-x0,fy=sy-y0;
+  const p0=(y0*W+x0)*4,p1=p0+4,p2=p0+W*4,p3=p2+4;
+  const a0=(1-fx)*(1-fy)*pixels[p0+3],a1=fx*(1-fy)*pixels[p1+3],a2=(1-fx)*fy*pixels[p2+3],a3=fx*fy*pixels[p3+3],a=a0+a1+a2+a3;
+  if(a>0){dst[k]=(pixels[p0]*a0+pixels[p1]*a1+pixels[p2]*a2+pixels[p3]*a3)/a;dst[k+1]=(pixels[p0+1]*a0+pixels[p1+1]*a1+pixels[p2+1]*a2+pixels[p3+1]*a3)/a;dst[k+2]=(pixels[p0+2]*a0+pixels[p1+2]*a1+pixels[p2+2]*a2+pixels[p3+2]*a3)/a;dst[k+3]=a;}
+ }
+ g.putImageData(image,0,0);return c;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={runnerRigFieldsV701,makeRunnerBiteFrameV701};
+
+/* Shared transition images between the existing runner gait and the bite. */
+'use strict';
+// Gait 6 is closest to gait 5; reuse its transition to keep the shared V700
+// atlas at the same cell size for every other monster.
+const RUNNER_WALK_FRAMES_V701=Object.freeze([1,2,4,5,7,8,9]);
+function makeRunnerWalkBlendV701(walk,attack,sourceW,sourceH,amount){
+ const w=attack.width,h=attack.height,px=Math.ceil(sourceW*.18),py=Math.ceil(sourceH*.16);
+ const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});
+ g.drawImage(walk,0,0,walk.width,walk.height,px,py,sourceW,sourceH);
+ const a=g.getImageData(0,0,w,h),b=attack.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data,aa=a.data,m=Math.max(0,Math.min(1,amount));
+ for(let i=0;i<aa.length;i+=4){const aw=aa[i+3]*(1-m),bw=b[i+3]*m,alpha=aw+bw;
+  if(alpha>0){aa[i]=(aa[i]*aw+b[i]*bw)/alpha;aa[i+1]=(aa[i+1]*aw+b[i+1]*bw)/alpha;aa[i+2]=(aa[i+2]*aw+b[i+2]*bw)/alpha;aa[i+3]=alpha;}
+  else{aa[i]=aa[i+1]=aa[i+2]=aa[i+3]=0;}
+ }
+ g.putImageData(a,0,0);c._basicRenderScaleV698=attack._basicRenderScaleV698;c._basicYOffsetRatioV698=attack._basicYOffsetRatioV698;return c;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={RUNNER_WALK_FRAMES_V701,makeRunnerWalkBlendV701};
+
+return {runnerLungeDistanceV701,runnerLungeVelocityV701,runnerBitePoseV701,runnerAttackRotationV701,makeRunnerBiteFrameV701,RUNNER_WALK_FRAMES_V701,makeRunnerWalkBlendV701};})();
+const {crawlerAttackPoseV700,makeCrawlerAttackFrameV700,compactAttackFramesV700,CRAWLER_WALK_FRAMES_V700,makeCrawlerWalkBlendV700}=(()=>{const module=undefined;
+/* Crawler attack: normalized time is shared by pose and impact events. */
+'use strict';
+const CRAWLER_SWING_KEYS_V700=Object.freeze([
+ // time, body-back/forward X, body crouch Y, near lift/sweep/curl, far lift/sweep/curl
+ [0,       0,     0,    0,    0,    0,    0,    0,    0],
+ [.12,    -.014, .012, .025,-.10,  .17,  .020,-.08,  .15],
+ [.28,    -.045, .030, .065,-.26,  .38,  .055,-.24,  .36],
+ [.36,    -.040, .031, .073,-.18,  .28,  .065,-.28,  .40],
+ [5/11,    .034, .008, .043, .98, -.09,  .066,-.28,  .38],
+ [.52,     .025, .014, .038, .78, -.04,  .070,-.30,  .40],
+ [.60,     .008, .020, .030, .72,  .00,  .070, .15,  .25],
+ [36/55,   .038, .006, .025, .64,  .05,  .040,1.00, -.10],
+ [.75,     .012, .010, .018, .23,  .14,  .028, .48,  .06],
+ [.86,    -.004, .010, .006, .04,  .05,  .008, .06,  .05],
+ [.95,     0,    .002,  0,    0,    0,    0,    0,    0],
+ [1,       0,     0,    0,    0,    0,    0,    0,    0]
+]);
+const CRAWLER_FIELDS_V700=['bodyX','bodyY','nearLift','nearSweep','nearCurl','farLift','farSweep','farCurl'];
+function crawlerSlopeV700(keys,i,c){
+ if(i===0||i===keys.length-1)return 0;
+ const left=(keys[i][c]-keys[i-1][c])/(keys[i][0]-keys[i-1][0]);
+ const right=(keys[i+1][c]-keys[i][c])/(keys[i+1][0]-keys[i][0]);
+ return left*right<=0?0:2*left*right/(left+right);
+}
+function crawlerAttackPoseV700(progress){
+ const p=Math.max(0,Math.min(1,Number(progress)||0)),keys=CRAWLER_SWING_KEYS_V700;
+ let i=0;while(i<keys.length-2&&p>keys[i+1][0])i++;
+ const a=keys[i],b=keys[i+1],span=b[0]-a[0],u=Math.max(0,Math.min(1,(p-a[0])/span));
+ const h00=2*u*u*u-3*u*u+1,h10=u*u*u-2*u*u+u,h01=-2*u*u*u+3*u*u,h11=u*u*u-u*u;
+ const result={progress:p};
+ for(let c=1;c<a.length;c++){
+  const value=h00*a[c]+h10*span*crawlerSlopeV700(keys,i,c)+h01*b[c]+h11*span*crawlerSlopeV700(keys,i+1,c);
+  result[CRAWLER_FIELDS_V700[c-1]]=Math.max(Math.min(a[c],b[c]),Math.min(Math.max(a[c],b[c]),value));
+ }
+ // Keep compatibility with the existing controller's semantic channels.
+ result.right=result.nearSweep;result.left=result.farSweep;result.body=result.bodyX;result.lean=0;
+ return result;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={CRAWLER_SWING_KEYS_V700,crawlerAttackPoseV700};
+
+/* V700: source-pixel articulated forelimbs for the two crawler appearances.
+ * Shared animation frames are prepared once; no pixel work per monster.
+ */
+'use strict';
+const CRAWLER_RIGS_V700={
+ crawler:{
+  supports:[[.019,.674],[.219,.856],[.97,.62]],
+  near:{root:[.55,.59],joint:[.59,.72],angle:-.70,
+   shape:[[.46,.53],[.60,.53],[.65,.60],[.72,.81],[.76,1.04],[.60,1.04],[.53,.89],[.47,.79],[.45,.70]],
+   tip:[[.49,.68],[.67,.66],[.78,1.05],[.58,1.05],[.51,.88]]},
+  far:{root:[.88,.53],joint:[.91,.65],angle:.70,
+   shape:[[.84,.63],[.92,.61],[.95,.68],[.99,.77],[1.01,1.02],[.90,1.02],[.87,.80],[.83,.70]],
+   tip:[[.84,.61],[1.04,.60],[1.04,1.04],[.88,1.04],[.86,.74]]}
+ },
+ legacy_crawler:{
+  supports:[[.013,.709],[.150,.934],[.975,.815]],
+  near:{root:[.41,.58],joint:[.43,.72],angle:-.64,
+   shape:[[.34,.52],[.45,.51],[.49,.62],[.56,.81],[.63,1.04],[.48,1.04],[.38,.84],[.33,.74]],
+   tip:[[.34,.67],[.50,.67],[.64,1.04],[.47,1.04],[.38,.84]]},
+  far:{root:[.79,.54],joint:[.83,.66],angle:.85,
+   shape:[[.72,.47],[.86,.48],[.96,.65],[.98,.86],[.91,.93],[.81,.84],[.75,.68],[.71,.59]],
+   tip:[[.76,.62],[.93,.59],[1.01,.91],[.89,.95],[.84,.78]]}
+ }
+};
+const crawlerSourceLayersV700=new WeakMap();
+function crawlerPolygonV700(g,points,w,h){
+ g.beginPath();g.moveTo(points[0][0]*w,points[0][1]*h);
+ for(let i=1;i<points.length;i++)g.lineTo(points[i][0]*w,points[i][1]*h);
+ g.closePath();
+}
+function crawlerLayerV700(source,part,tipOnly){
+ const w=source.width,h=source.height,c=document.createElement('canvas');c.width=w;c.height=h;
+ const g=c.getContext('2d');g.save();crawlerPolygonV700(g,part.shape,w,h);g.clip();
+ if(tipOnly){crawlerPolygonV700(g,part.tip,w,h);g.clip();}g.drawImage(source,0,0);g.restore();return c;
+}
+function crawlerLayersV700(type,source){
+ let cache=crawlerSourceLayersV700.get(source);if(!cache)crawlerSourceLayersV700.set(source,cache={});
+ if(cache[type])return cache[type];const rig=CRAWLER_RIGS_V700[type],layers={};
+ for(const side of ['near','far'])layers[side]={whole:crawlerLayerV700(source,rig[side],false),tip:crawlerLayerV700(source,rig[side],true)};
+ const w=source.width,h=source.height,px=Math.ceil(w*.16),py=Math.ceil(h*.10),W=w+2*px,H=h+2*py;
+ const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+ const weights=layers.bodyWeights=new Float32Array(W*H);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const nx=(x-px)/w,ny=(y-py)/h;
+  let weight=1-smooth((ny-.53)/.48);
+  for(const [sx,sy] of rig.supports){const d=Math.hypot(nx-sx,ny-sy);weight*=smooth((d-.025)/.12);}
+  weights[y*W+x]=weight;
+ }
+ return cache[type]=layers;
+}
+function crawlerBodyWeightShiftV700(canvas,weights,dx,dy){
+ if(Math.abs(dx)+Math.abs(dy)<1e-6)return canvas;
+ const W=canvas.width,H=canvas.height,g=canvas.getContext('2d',{willReadFrequently:true});
+ // Pixel operations must use the canvas coordinate system, not the translated
+ // source-image origin used while assembling the limbs.
+ g.setTransform(1,0,0,1,0,0);
+ const src=g.getImageData(0,0,W,H).data,out=g.createImageData(W,H),dst=out.data;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const i=y*W+x,k=i*4,weight=weights[i],sx=x-dx*weight,sy=y-dy*weight;
+  if(sx<0||sy<0||sx>=W-1||sy>=H-1)continue;
+  const x0=Math.floor(sx),y0=Math.floor(sy),fx=sx-x0,fy=sy-y0;
+  const p0=(y0*W+x0)*4,p1=p0+4,p2=p0+W*4,p3=p2+4;
+  const a0=(1-fx)*(1-fy)*src[p0+3],a1=fx*(1-fy)*src[p1+3],a2=(1-fx)*fy*src[p2+3],a3=fx*fy*src[p3+3],a=a0+a1+a2+a3;
+  if(a>0){dst[k]=(src[p0]*a0+src[p1]*a1+src[p2]*a2+src[p3]*a3)/a;dst[k+1]=(src[p0+1]*a0+src[p1+1]*a1+src[p2+1]*a2+src[p3+1]*a3)/a;dst[k+2]=(src[p0+2]*a0+src[p1+2]*a1+src[p2+2]*a2+src[p3+2]*a3)/a;dst[k+3]=a;}
+ }
+ g.putImageData(out,0,0);return canvas;
+}
+function makeCrawlerAttackFrameV700(type,source,pose){
+ const rig=CRAWLER_RIGS_V700[type];if(!rig)throw Error('unknown crawler appearance '+type);
+ const w=source.width,h=source.height,px=Math.ceil(w*.16),py=Math.ceil(h*.10),c=document.createElement('canvas');
+ c.width=w+2*px;c.height=h+2*py;c._basicRenderScaleV698=Math.max(c.width,c.height)/Math.max(w,h);c._basicYOffsetRatioV698=0;
+ const g=c.getContext('2d');g.translate(px,py);g.drawImage(source,0,0);
+ if(!pose)return c;
+ const limbs=Math.abs(pose.nearSweep)+Math.abs(pose.farSweep)+pose.nearLift+pose.farLift+Math.abs(pose.nearCurl)+Math.abs(pose.farCurl),body=Math.abs(pose.bodyX||0)+Math.abs(pose.bodyY||0);
+ if(limbs+body<1e-7)return c;
+ const layers=crawlerLayersV700(type,source);
+ if(limbs<1e-7)return crawlerBodyWeightShiftV700(c,layers.bodyWeights,(pose.bodyX||0)*w,(pose.bodyY||0)*h);
+ for(const side of ['near','far']){g.save();g.globalCompositeOperation='destination-out';crawlerPolygonV700(g,rig[side].shape,w,h);g.fill();g.restore();}
+ function draw(side){
+  const part=rig[side],layer=layers[side],sweep=pose[side+'Sweep']||0,curl=pose[side+'Curl']||0,lift=pose[side+'Lift']||0;
+  const work=document.createElement('canvas');work.width=w;work.height=h;const q=work.getContext('2d');q.drawImage(layer.whole,0,0);
+  q.save();q.globalCompositeOperation='destination-out';crawlerPolygonV700(q,part.tip,w,h);q.fill();q.restore();
+  q.save();const jx=part.joint[0]*w,jy=part.joint[1]*h;q.translate(jx,jy-lift*h);q.rotate((side==='near'?1:-1)*.38*curl);q.translate(-jx,-jy);q.drawImage(layer.tip,0,0);q.restore();
+  const rx=part.root[0]*w,ry=part.root[1]*h;
+  g.save();g.translate(rx,ry);g.rotate(part.angle*sweep);g.translate(-rx,-ry);g.drawImage(work,0,0);g.restore();
+  // Source-pixel shoulder cap covers the seam and keeps the limb connected.
+  g.save();g.beginPath();g.ellipse(rx,ry,.065*w,.060*h,0,0,Math.PI*2);g.clip();g.drawImage(source,0,0);g.restore();
+ }
+ draw('far');draw('near');
+ // Keep the planted tips from being carried along when a moving front limb
+ // crosses the same pixels. Restore only the small original contact patches.
+ for(const [sx,sy] of rig.supports){
+  g.save();g.beginPath();g.ellipse(sx*w,sy*h,.028*w,.028*h,0,0,Math.PI*2);g.clip();
+  g.globalCompositeOperation='destination-out';g.fill();g.globalCompositeOperation='source-over';g.drawImage(source,0,0);g.restore();
+ }
+ return crawlerBodyWeightShiftV700(c,layers.bodyWeights,(pose.bodyX||0)*w,(pose.bodyY||0)*h);
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={CRAWLER_RIGS_V700,makeCrawlerAttackFrameV700};
+
+/* Pack only byte-identical frames together so extra crawler frames do not
+ * shrink other monsters' GPU atlas slots. Compare bytes after hashing. */
+'use strict';
+function compactAttackFramesV700(all){
+ const buckets=new Map(),entries=[],aliases=[];
+ for(const [key,source] of all){
+  const pixels=source.getContext('2d',{willReadFrequently:true}).getImageData(0,0,source.width,source.height).data;
+  let hash=2166136261;for(let i=0;i<pixels.length;i++)hash=Math.imul(hash^pixels[i],16777619);
+  const group=key.split('@')[0]+':'+source.width+'x'+source.height+':'+(source._basicRenderScaleV698||1)+':'+(source._basicYOffsetRatioV698||0)+':'+(hash>>>0);
+  const bucket=buckets.get(group)||[];let found=null;
+  for(const [otherKey,other] of bucket){const data=other.getContext('2d',{willReadFrequently:true}).getImageData(0,0,other.width,other.height).data;let same=data.length===pixels.length;
+   for(let i=0;same&&i<data.length;i++)if(data[i]!==pixels[i])same=false;
+   if(same){found=otherKey;break;}
+  }
+  if(found){aliases.push([key,found]);continue;}
+  entries.push([key,source]);bucket.push([key,source]);buckets.set(group,bucket);
+ }
+ return {entries,aliases};
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={compactAttackFramesV700};
+
+/* Blend the actual walking pose into and out of the shared attack frames. */
+'use strict';
+const CRAWLER_WALK_FRAMES_V700=Object.freeze({crawler:[1,2,4,5,6,7,8,9],legacy_crawler:[1,2,3]});
+function makeCrawlerWalkBlendV700(walk,attack,sourceW,sourceH,amount){
+ const w=attack.width,h=attack.height,px=Math.ceil(sourceW*.16),py=Math.ceil(sourceH*.10);
+ const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});
+ g.drawImage(walk,0,0,walk.width,walk.height,px,py,sourceW,sourceH);
+ const a=g.getImageData(0,0,w,h),b=attack.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data,aa=a.data,m=Math.max(0,Math.min(1,amount));
+ for(let i=0;i<aa.length;i+=4){const aw=aa[i+3]*(1-m),bw=b[i+3]*m,alpha=aw+bw;
+  if(alpha>0){aa[i]=(aa[i]*aw+b[i]*bw)/alpha;aa[i+1]=(aa[i+1]*aw+b[i+1]*bw)/alpha;aa[i+2]=(aa[i+2]*aw+b[i+2]*bw)/alpha;aa[i+3]=alpha;}
+  else{aa[i]=aa[i+1]=aa[i+2]=aa[i+3]=0;}
+ }
+ g.putImageData(a,0,0);c._basicRenderScaleV698=attack._basicRenderScaleV698;c._basicYOffsetRatioV698=attack._basicYOffsetRatioV698;return c;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={CRAWLER_WALK_FRAMES_V700,makeCrawlerWalkBlendV700};
+
+return {crawlerAttackPoseV700,makeCrawlerAttackFrameV700,compactAttackFramesV700,CRAWLER_WALK_FRAMES_V700,makeCrawlerWalkBlendV700};})();
+const EvolveBasicAttackV698=(()=>{const module=undefined;
+/* EVOLVE V697 basic-attack work: isolated profile/scope definitions.
+ * This module does not modify the live game and does not implement elite skills.
+ */
+'use strict';
+
+const BASIC_ATTACK_PROFILES = Object.freeze({
+  crawler:      {duration: 0.55, kind: 'melee',      motion: 'alternating_claws', impacts: [0.25, 0.36]},
+  runner:       {duration: 0.50, kind: 'melee',      motion: 'lunge_bite',       impacts: [0.27]},
+  brute:        {duration: 1.20/BRUTE_USER_ATTACK_RATE_V704, kind: 'melee',      motion: 'single_fist',      impacts: [0.73/BRUTE_USER_ATTACK_RATE_V704]},
+  spitter:      {duration: 0.90, kind: 'projectile', motion: 'sac_spit_fan',    impacts: [0.63]},
+  warden:       {duration: 1.00, kind: 'melee',      motion: 'carapace_bash',   impacts: [0.59]},
+  froststalker: {duration: 0.85, kind: 'projectile', motion: 'ice_spit',        impacts: [0.45]},
+  symbiote:     {duration: 0.95, kind: 'melee',      motion: 'tail_stab',       impacts: [0.62]},
+  embermaw:     {duration: 0.95, kind: 'melee',      motion: 'fire_bite',       impacts: [0.55]},
+  ripper:       {duration: 0.45, kind: 'melee',      motion: 'cross_slash',     impacts: [0.20, 0.29]},
+  mauler:       {duration: 1.55, kind: 'melee',      motion: 'double_slam',     impacts: [0.97]},
+  bileback:     {duration: 1.25, kind: 'projectile', motion: 'sequential_sacs', impacts: [0.59, 0.75, 0.91]},
+});
+
+function supportsOrdinaryBasicAttack(enemy) {
+  return !!enemy && !!BASIC_ATTACK_PROFILES[enemy.type] && !enemy.dead &&
+    !enemy.boss && !enemy.finalBoss && !enemy.elite && !enemy.midBoss &&
+    !enemy.midRankV596 && !enemy.nemesis && !enemy.worldHotspot &&
+    !enemy.zoneElite && !enemy.venomAddV553 &&
+    (enemy.visualSetV516 !== 'legacy' || enemy.type === 'warden' || enemy.type === 'crawler');
+}
+
+if (typeof module !== 'undefined' && module.exports)
+  module.exports = {BASIC_ATTACK_PROFILES, supportsOrdinaryBasicAttack};
+
+/* Isolated work-in-progress: the game does not call this controller yet. */
+'use strict';
+
+function createBasicAttackControllerV698(profiles, eligible, host) {
+  const states = new WeakMap();
+  const clamp01 = n => Math.max(0, Math.min(1, n));
+  const smooth = n => { n=clamp01(n); return n*n*(3-2*n); };
+  const pulse = (p, start, peak, end) => {
+    if (p <= start || p >= end) return 0;
+    return p < peak ? smooth((p-start)/(peak-start)) : 1-smooth((p-peak)/(end-peak));
+  };
+  const emptyPose = () => ({body:0, lean:0, left:0, right:0, head:0, jaw:0, sac1:0, sac2:0, sac3:0,spike1:0,spike2:0,spike3:0});
+
+  function start(enemy, target) {
+    if (!eligible(enemy) || !target || states.has(enemy) || (enemy.stunned||0)>0) return false;
+    const profile=profiles[enemy.type], dx=target.x-enemy.x, dy=target.y-enemy.y;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return false;
+    const length=Math.hypot(dx,dy);
+    states.set(enemy, {profile, age:0, next:0, aimX:length>1e-9?dx/length:1,
+      aimY:length>1e-9?dy/length:0,targetX:target.x,targetY:target.y});
+    return true;
+  }
+
+  function stop(enemy) { return !!enemy && states.delete(enemy); }
+  function state(enemy) { return enemy ? states.get(enemy)||null : null; }
+
+  function advance(enemy, dt) {
+    const s=state(enemy);
+    if (!s) return false;
+    if (!eligible(enemy) || (enemy.stunned||0)>0) { stop(enemy); return false; }
+    if (!(dt>0) || !Number.isFinite(dt)) return true;
+    const end=Math.min(s.profile.duration,s.age+dt), impacts=s.profile.impacts;
+    // Crossing one or several event timestamps in a long frame releases each once.
+    while (s.next<impacts.length && impacts[s.next]<=end+1e-9) {
+      s.age=impacts[s.next];
+      const index=s.next++;
+      if (host && host.onImpact) host.onImpact(enemy, {
+        kind:s.profile.kind, index, count:impacts.length, aimX:s.aimX, aimY:s.aimY,
+        // Keep the existing playerDamage invulnerability window authoritative.
+        // Splitting a two-swipe hit in half would otherwise routinely halve damage:
+        // both swipes occur within the game's existing 0.5-second immunity window.
+        fraction:1,
+        attackTime:s.age, targetX:s.targetX,targetY:s.targetY
+      });
+      if (state(enemy)!==s) return false;
+      if (!eligible(enemy) || (enemy.stunned||0)>0) { stop(enemy); return false; }
+    }
+    s.age=end;
+    if (s.age+1e-9>=s.profile.duration) { stop(enemy); return false; }
+    return true;
+  }
+
+  function pose(enemy) {
+    const s=state(enemy); if (!s) return null;
+    const p=clamp01(s.age/s.profile.duration), out=emptyPose();
+    const wind=pulse(p,0,.30,.60), release=pulse(p,.29,.54,.91);
+    switch (enemy.type) {
+      case 'crawler':
+        Object.assign(out,crawlerAttackPoseV700(p)); break;
+      case 'runner':
+        Object.assign(out,runnerBitePoseV701(p)); break;
+      case 'brute':
+        out.body=-.11*wind+.17*release; out.lean=-.18*wind+.24*release;
+        out.left=-.68*wind+1.00*release; out.right=.12*wind-.10*release; break;
+      case 'spitter':
+        out.body=-.05*wind+.10*release; out.head=-.08*wind+.40*release;
+        out.sac1=.65*wind-.85*release; break;
+      case 'warden':
+        out.body=-.10*wind+.22*release; out.lean=-.10*wind+.16*release;
+        out.head=.55*release; break;
+      case 'froststalker':
+        out.body=-.06*wind+.08*release; out.head=-.08*wind+.48*release;
+        out.jaw=.55*release;out.spike1=pulse(p,.02,.16,.34);out.spike2=pulse(p,.13,.27,.44);out.spike3=pulse(p,.24,.38,.52);break;
+      case 'symbiote':
+        out.body=-.06*wind+.12*release;
+        out.left=-.22*wind+.72*release; out.right=-.22*wind+.72*release; break;
+      case 'embermaw':
+        out.body=-.09*wind+.17*release; out.head=-.20*wind+.62*release;
+        out.jaw=pulse(p,.06,.28,.53); break;
+      case 'ripper':
+        out.body=-.08*wind+.18*release; out.lean=-.10*wind+.16*release;
+        out.right=pulse(p,.02,.45,.64); out.left=pulse(p,.28,.65,.90); break;
+      case 'mauler':
+        out.body=-.10*wind+.24*release; out.lean=-.22*wind+.30*release;
+        out.left=.85*wind-.65*release; out.right=.85*wind-.65*release; break;
+      case 'bileback':
+        out.body=-.06*wind+.08*release; out.head=-.10*wind+.28*release;
+        out.sac1=-.9*pulse(p,.14,.47,.59); out.sac2=-.9*pulse(p,.26,.60,.72);
+        out.sac3=-.9*pulse(p,.39,.73,.88); break;
+    }
+    out.progress=p; out.aimX=s.aimX; out.aimY=s.aimY;
+    return out;
+  }
+  return {start, stop, advance, state, pose};
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = {createBasicAttackControllerV698};
+
+/* V697 ordinary basic-attack adapter. Work-in-progress, not a released build. */
+'use strict';
+function createOrdinaryBasicRuntimeV698(profiles, eligible, createController, host){
+  const records=new WeakMap();
+  const cfg=Object.freeze({
+    crawler:{reach:6, pause:.18}, runner:{reach:8,pause:.20,lunge:.55},
+    brute:{reach:12,pause:.35}, spitter:{range:280,desired:185,pause:.50},
+    warden:{reach:9,pause:.30,lunge:.42}, froststalker:{range:310,desired:205,pause:.45},
+    symbiote:{reach:8,pause:.26}, embermaw:{reach:10,pause:.28,lunge:.25},
+    ripper:{reach:8,pause:.18}, mauler:{reach:14,pause:.42},
+    bileback:{range:285,desired:195,pause:.60}
+  });
+  const rec=e=>{let r=records.get(e);if(!r){r={wait:profiles[e.type].kind==='projectile'?Math.max(0,Number(e.shot)||0):0,pending:[]};records.set(e,r)}return r};
+  const controller=createController(profiles,eligible,{onImpact:(e,event)=>rec(e).pending.push(event)});
+  const clear=e=>{controller.stop(e);records.delete(e)};
+  const blocked=(e,p)=>!!host.blocked&&!!host.blocked(e,p);
+  const contact=(e,p)=>host.contactDistance?host.contactDistance(e,p):(e.r||0)+(p.r||0);
+  const meleeRange=(e,p,c)=>contact(e,p)+((c.lunge)?4:c.reach);
+  const rangeCap=c=>Math.min(c.range,host.maxRange?host.maxRange():c.range);
+  const visible=e=>!host.isVisible||host.isVisible(e);
+  function constrain(e,p,previous){if(host.constrain&&!cfg[e.type].range)host.constrain(e,p,previous,contact(e,p));}
+  function move(e,p,slow,d,c){
+    const len=d||1,nx=e.type==='spitter'&&d<1e-8?1:(p.x-e.x)/len,ny=(p.y-e.y)/len,s=(e.spd||0)*slow;
+    if(c.range){
+      const desired=Math.min(c.desired,rangeCap(c)*.70),side=e.strafe||1;
+      const toward=d>desired+12?.85:d<desired-12?-1.22:0;
+      const strafe=(toward<0?.28:.48)*side;
+      // Base ranged speeds are much slower than the player. Give threatened
+      // enemies a capped evasive burst so backing away actually buys distance.
+      const baseSpeed=toward<0?Math.max(s,Math.min(112,(p.speed||0)*.78)*slow):s;
+      // Spitter flees faster while idle; retain the existing slow multiplier.
+      const speed=e.type==='spitter'&&toward<0?baseSpeed*1.6:baseSpeed;
+      e.vx=(nx*toward-ny*strafe)*speed;e.vy=(ny*toward+nx*strafe)*speed;
+    }else{e.vx=nx*s;e.vy=ny*s;}
+  }
+  function step(e,dt,p,slow=1){
+    if(!eligible(e)){clear(e);return false;}
+    const c=cfg[e.type],r=rec(e),dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy);
+    r.wait=Math.max(0,r.wait-Math.max(0,dt));if(e.type==='crawler'&&e._crawlerPostTimeV700>0)e._crawlerPostTimeV700=Math.max(0,e._crawlerPostTimeV700-Math.max(0,dt));if(e.type==='runner'&&e._runnerPostTimeV701>0)e._runnerPostTimeV701=Math.max(0,e._runnerPostTimeV701-Math.max(0,dt));
+    if((e.stunned||0)>0){controller.stop(e);r.pending.length=0;e.vx=e.vy=0;return true;}
+    if(!controller.state(e)){
+      const bodyLength=e.type==='runner'?Math.max(0,Number(host.runnerBodyLength?host.runnerBodyLength(e):27)||27):0;
+      const threshold=c.range?rangeCap(c):e.type==='runner'?contact(e,p)+2*bodyLength:meleeRange(e,p,c);
+      const spitterTooClose=e.type==='spitter'&&d<Math.min(c.desired,rangeCap(c)*.70)-12;
+      if(!spitterTooClose&&!r.wait&&d<=threshold&&(!c.range||visible(e))&&!blocked(e,p)){
+        const entry=e.type==='crawler'&&host.crawlerWalk?host.crawlerWalk(e):null;
+        if(controller.start(e,p)){const s=controller.state(e);if(entry){s.crawlerEntryFrameV700=entry.entry;s.crawlerExitFrameV700=entry.exit;}
+          if(e.type==='runner'){
+            s.runnerDashDistanceV701=runnerLungeDistanceV701(bodyLength,d,contact(e,p));
+            if(host.runnerWalk){const walk=host.runnerWalk(e);s.runnerEntryFrameV701=walk.entry;s.runnerExitFrameV701=walk.exit;}
+          }
+        }
+      }
+    }
+    const active=controller.state(e);
+    if(!active){
+      // While the player remains in melee range, finish the existing brute
+      // cooldown at rest. If the player escapes, chase normally at once.
+      if(e.type==='brute'&&r.wait>0&&d<=meleeRange(e,p,c)){e.vx=e.vy=0;return true;}
+      move(e,p,slow,d,c);return true;
+    }
+    // Keep the spitter facing the current player position through the windup.
+    if(e.type==='spitter'){
+      if(d>1e-8){active.aimX=dx/d;active.aimY=dy/d;}
+      active.targetX=p.x;active.targetY=p.y;
+    }
+    const previousAgeV701=active.age;controller.advance(e,dt);
+    const current=controller.state(e);
+    if(e.type==='runner'&&host.runnerWalk)active.runnerExitFrameV701=host.runnerWalk(e).exit;
+    e.vx=e.vy=0;
+    // A threatened ranged enemy continues backing away during the windup.
+    if(current&&c.range&&e.type!=='spitter'&&d<rangeCap(c)*.62)move(e,p,slow,d,c);
+    // A short body movement is part of the basic hit; terrain movement stays
+    // entirely in the host engine and the unique long charges remain disabled.
+    if(e.type==='runner'){
+      // Horde movement already includes a permanent 0.5 multiplier. A basic
+      // attack's specified travel is independent of that ambient walk speed;
+      // retain temporary slow effects by dividing only the baseline factor.
+      const baseMove=host.runnerMoveScale?Math.max(.0001,host.runnerMoveScale(e)):1,attackSlow=Math.max(0,Math.min(1,slow/baseMove));
+      const speed=runnerLungeVelocityV701(previousAgeV701/active.profile.duration,active.age/active.profile.duration,active.runnerDashDistanceV701||0,dt,attackSlow);
+      e.vx=active.aimX*speed;e.vy=active.aimY*speed;
+    }else if(current&&c.lunge){const q=current.age/current.profile.duration;
+      const sign=q>.30&&q<.57?1:q>=.57&&q<.82?-.38:0;
+      if(sign){const speed=(e.spd||0)*slow*c.lunge*sign;e.vx=current.aimX*speed;e.vy=current.aimY*speed;}}
+    if(!current){r.wait=c.pause;if(e.type==='crawler'&&active.crawlerExitFrameV700!=null){e._crawlerPostFrameV700=active.crawlerExitFrameV700;e._crawlerPostTimeV700=.040;}if(e.type==='runner'&&active.runnerExitFrameV701!=null){e._runnerPostFrameV701=active.runnerExitFrameV701;e._runnerPostTimeV701=.040;}}
+    return true;
+  }
+  function resolve(e,p){
+    const r=records.get(e);if(!r||!r.pending.length)return;
+    const events=r.pending.splice(0,r.pending.length);
+    if(!eligible(e)||(e.stunned||0)>0)return;
+    const c=cfg[e.type];
+    for(const ev of events){
+      if(ev.kind==='melee'){
+        if(host.impact)host.impact(e,ev);
+        const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy),range=meleeRange(e,p,c);
+        const ahead=e.type==='symbiote'||d<1e-8||((dx*ev.aimX+dy*ev.aimY)/d)>.15;
+        if(d<=range&&ahead&&!blocked(e,p))host.hit(e,p,ev);
+      }else{
+        const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy),target=e.type==='spitter'?p:{x:ev.targetX,y:ev.targetY};
+        if(visible(e)&&d<=rangeCap(c)&&!blocked(e,target)){
+          // The center projectile targets where the player is at release,
+          // including movement since this attack's windup began.
+          if(e.type==='spitter'){
+            if(d>1e-8){ev.aimX=dx/d;ev.aimY=dy/d;}
+            ev.targetX=p.x;ev.targetY=p.y;
+            const state=controller.state(e);if(state){state.aimX=ev.aimX;state.aimY=ev.aimY;state.targetX=p.x;state.targetY=p.y;}
+          }
+          host.fire(e,p,ev);
+        }
+      }
+    }
+  }
+  return {step,resolve,constrain,contactDistance:contact,clear,state:e=>controller.state(e),pose:e=>controller.pose(e),eligible,config:cfg};
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={createOrdinaryBasicRuntimeV698};
+
+return {profiles:BASIC_ATTACK_PROFILES,eligible:supportsOrdinaryBasicAttack,controller:createBasicAttackControllerV698,create:createOrdinaryBasicRuntimeV698};})();
+const {constrainBasicEnemyContactV699}=(()=>{const module=undefined;
+/* Swept enemy-to-player contact: keep the attacker on the entry side. */
+'use strict';
+function constrainBasicEnemyContactV699(enemy,player,previous,minDistance,isClear,movePlayer){
+ const x0=previous.x-player.x,y0=previous.y-player.y;
+ const x1=enemy.x-player.x,y1=enemy.y-player.y,dx=x1-x0,dy=y1-y0;
+ const r=Math.max(1,minDistance),r2=r*r,a=dx*dx+dy*dy;
+ const start2=x0*x0+y0*y0,end2=x1*x1+y1*y1;
+ let hit=null;
+ if(start2>=r2-1e-7&&a>1e-12){
+  const b=2*(x0*dx+y0*dy),c=start2-r2,disc=b*b-4*a*c;
+  if(b<0&&disc>=0){const t=(-b-Math.sqrt(disc))/(2*a);if(t>=0&&t<=1)hit={x:player.x+x0+dx*t,y:player.y+y0+dy*t};}
+ }
+ if(!hit&&end2>=r2-1e-7)return false;
+ let vx=hit?hit.x-player.x:(end2>1e-8?x1:x0),vy=hit?hit.y-player.y:(end2>1e-8?y1:y0);
+ let n=Math.hypot(vx,vy);if(n<1e-8){vx=1;vy=0;n=1;}
+ const theta=Math.atan2(vy,vx),clear=isClear||(()=>true),distance=r+.04;
+ // When terrain blocks the direct correction, slide around the contact circle.
+ for(let i=0;i<=18;i++){
+  const delta=i===0?0:Math.ceil(i/2)*Math.PI/18*(i%2?1:-1),ang=theta+delta;
+  const x=player.x+Math.cos(ang)*distance,y=player.y+Math.sin(ang)*distance;
+  if(clear(x,y)){enemy.x=x;enemy.y=y;return true;}
+ }
+ // Preserve a previously clear non-overlapping position when a wall leaves
+ // no room on the near side. Do not move either actor through the wall.
+ if(start2>=r2-1e-7&&clear(previous.x,previous.y)){enemy.x=previous.x;enemy.y=previous.y;return true;}
+ // If the attacker cannot move because it is pinned against terrain, try a
+ // terrain-safe separation of the player on the same side instead.
+ if(movePlayer&&movePlayer(enemy,player,distance))return Math.hypot(enemy.x-player.x,enemy.y-player.y)>=r;
+ return false;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={constrainBasicEnemyContactV699};
+
+return {constrainBasicEnemyContactV699};})();
+const {bruteRigWeightsForV698,makeBruteRigFrameV698,bruteMeshGridV698}=(()=>{const module=undefined;
+/* Offline brute fist prototype. Original sprite pixels remain unchanged on disk. */
+'use strict';
+const bruteRigWeightsV698 = new Map();
+function bruteRigEaseV698(x) { x=Math.max(0,Math.min(1,x));return x*x*(3-2*x); }
+
+function bruteRigWeightsForV698(w,h) {
+  const key=w+'x'+h, cached=bruteRigWeightsV698.get(key); if(cached)return cached;
+  // The full fist should move as a single connected part. Fade across the
+  // upper forearm and the body-facing edge, not through the knuckles.
+  const field=new Uint8Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++) {
+    const nx=x/Math.max(1,w-1),ny=y/Math.max(1,h-1);
+    const shoulder=bruteRigEaseV698((ny-.37)/.28);
+    const inside=bruteRigEaseV698((.53-nx)/.09);
+    field[y*w+x]=Math.round(255*shoulder*inside);
+  }
+  bruteRigWeightsV698.set(key,field);return field;
+}
+
+function makeBruteRigFrameV698(source, fist) {
+  const w=source.width,h=source.height;
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const g=canvas.getContext('2d',{willReadFrequently:true});g.drawImage(source,0,0);
+  if(Math.abs(fist)<1e-7)return canvas;
+  const original=g.getImageData(0,0,w,h),output=g.createImageData(w,h);
+  const src=original.data,dst=output.data,weights=bruteRigWeightsForV698(w,h);
+  // Translate and rotate the forearm around the shoulder with a soft root.
+  // Inverse sampling retains connected original texture instead of drawing a new fist.
+  const swing=Math.max(-.5,Math.min(1,fist)),angle=.15*swing;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++) {
+    const i=y*w+x,d=i*4,weight=weights[i]/255;
+    if(!weight){dst[d]=src[d];dst[d+1]=src[d+1];dst[d+2]=src[d+2];dst[d+3]=src[d+3];continue;}
+    const rx=x-.31*w,ry=y-.39*h;
+    const border=Math.max(0,Math.min(1,swing<0?x/(w*.035):(w-1-x)/(w*.035)));
+    const dx=(.16*w*swing-angle*ry)*weight*border;
+    const dy=(-.055*h*swing+angle*rx)*weight*border;
+    const sx=x-dx,sy=y-dy;
+    if(sx<0||sy<0||sx>w-1||sy>h-1)continue;
+    const x0=Math.floor(sx),y0=Math.floor(sy),x1=Math.min(w-1,x0+1),y1=Math.min(h-1,y0+1),fx=sx-x0,fy=sy-y0;
+    const p0=(y0*w+x0)*4,p1=(y0*w+x1)*4,p2=(y1*w+x0)*4,p3=(y1*w+x1)*4;
+    const a0=(1-fx)*(1-fy)*src[p0+3],a1=fx*(1-fy)*src[p1+3],a2=(1-fx)*fy*src[p2+3],a3=fx*fy*src[p3+3],a=a0+a1+a2+a3;
+    if(a>0){dst[d]=(src[p0]*a0+src[p1]*a1+src[p2]*a2+src[p3]*a3)/a;dst[d+1]=(src[p0+1]*a0+src[p1+1]*a1+src[p2+1]*a2+src[p3+1]*a3)/a;dst[d+2]=(src[p0+2]*a0+src[p1+2]*a1+src[p2+2]*a2+src[p3+2]*a3)/a;dst[d+3]=a;}
+  }
+  g.putImageData(output,0,0);return canvas;
+}
+
+if(typeof module!=='undefined'&&module.exports) module.exports={makeBruteRigFrameV698,bruteRigWeightsForV698};
+
+/* Offline mesh-skin experiment using the original V697 brute texture. */
+'use strict';
+function bruteMeshGridV698(w,h,fist,weightsFor){
+  const weights=weightsFor(w,h),requested=Math.max(-.5,Math.min(1,fist));
+  const cols=24,rows=Math.ceil(cols*h/w),xs=Array.from({length:cols+1},(_,i)=>w*i/cols),ys=Array.from({length:rows+1},(_,i)=>h*i/rows);
+  function build(swing){
+    const angle=.15*swing,points=[];
+    for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+      const x=xs[i],y=ys[j],ix=Math.max(0,Math.min(w-1,Math.round(x))),iy=Math.max(0,Math.min(h-1,Math.round(y)));
+      const a=weights[iy*w+ix]/255,border=Math.max(0,Math.min(1,swing<0?x/(w*.035):(w-x)/(w*.035)));
+      points.push([x+(.16*w*swing-angle*(y-.39*h))*a*border,y+(-.055*h*swing+angle*(x-.31*w))*a*border]);
+    }
+    let minArea=Infinity,maxArea=-Infinity;const area=(a,b,c)=>((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]));
+    const base=(w/cols)*(h/rows);
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+      const a=points[j*(cols+1)+i],b=points[j*(cols+1)+i+1],c=points[(j+1)*(cols+1)+i],d=points[(j+1)*(cols+1)+i+1];
+      for(const ratio of [area(a,b,c)/base,area(d,c,b)/base]){minArea=Math.min(minArea,ratio);maxArea=Math.max(maxArea,ratio);}
+    }
+    return {points,minArea,maxArea};
+  }
+  let scale=1,grid=build(requested);
+  // Prevent overlapping/flipped triangles: they crushed the fist in the
+  // earlier experiment. Limit the deformation before rendering any frame.
+  while((grid.minArea<.40||grid.maxArea>2.2)&&scale>.05){scale*=.85;grid=build(requested*scale)}
+  return {cols,rows,xs,ys,...grid,requested,effective:requested*scale};
+}
+function makeBruteMeshFrameV698(source, fist, weightsFor){
+  const w=source.width,h=source.height,canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const g=canvas.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  if(Math.abs(fist)<1e-7){g.drawImage(source,0,0);return canvas;}
+  const {cols,rows,xs,ys,points}=bruteMeshGridV698(w,h,fist,weightsFor);
+  function tri(s0,s1,s2,d0,d1,d2){
+    const x0=s0[0],y0=s0[1],dx1=s1[0]-x0,dy1=s1[1]-y0,dx2=s2[0]-x0,dy2=s2[1]-y0,det=dx1*dy2-dx2*dy1;
+    const u1=d1[0]-d0[0],v1=d1[1]-d0[1],u2=d2[0]-d0[0],v2=d2[1]-d0[1];
+    const a=(u1*dy2-u2*dy1)/det,c=(u2*dx1-u1*dx2)/det,b=(v1*dy2-v2*dy1)/det,d=(v2*dx1-v1*dx2)/det;
+    const cx=(d0[0]+d1[0]+d2[0])/3,cy=(d0[1]+d1[1]+d2[1])/3;
+    const expand=p=>{const dx=p[0]-cx,dy=p[1]-cy,l=Math.hypot(dx,dy)||1;return [p[0]+dx/l*.45,p[1]+dy/l*.45]};
+    const z=[d0,d1,d2].map(expand);
+    g.save();g.beginPath();g.moveTo(z[0][0],z[0][1]);g.lineTo(z[1][0],z[1][1]);g.lineTo(z[2][0],z[2][1]);g.closePath();g.clip();
+    g.transform(a,b,c,d,d0[0]-a*x0-c*y0,d0[1]-b*x0-d*y0);g.drawImage(source,0,0);g.restore();
+  }
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+    const a=[xs[i],ys[j]],b=[xs[i+1],ys[j]],c=[xs[i],ys[j+1]],d=[xs[i+1],ys[j+1]];
+    const A=points[j*(cols+1)+i],B=points[j*(cols+1)+i+1],C=points[(j+1)*(cols+1)+i],D=points[(j+1)*(cols+1)+i+1];
+    tri(a,b,c,A,B,C);tri(d,c,b,D,C,B);
+  }
+  return canvas;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={makeBruteMeshFrameV698,bruteMeshGridV698};
+
+return {bruteRigWeightsForV698,makeBruteRigFrameV698,bruteMeshGridV698};})();
+const {makeAnatomyAttackFrameV698}=(()=>{const module=undefined;
+/* Shared, source-pixel-only attack rigs for current V697 sprites.
+ * Poses are precomputed once per type and shared; no per-enemy pixel work.
+ */
+'use strict';
+const BASIC_ANATOMY_RIGS_V698=Object.freeze({
+ crawler:{parts:[
+  {kind:'limb',channel:'right',root:[.70,.39],tip:[.96,.80],radius:.15,dx:-.10,dy:.045},
+  {kind:'limb',channel:'left',root:[.49,.56],tip:[.68,.98],radius:.15,dx:.10,dy:-.035}]},
+ runner:{parts:[
+  {kind:'blob',channel:'head',center:[.72,.61],radius:[.24,.23],dx:.11,dy:.03},
+  {kind:'blob',channel:'jaw',center:[.77,.73],radius:[.13,.12],dx:.015,dy:.055}]},
+ spitter:{parts:[
+  {kind:'sac',channel:'sac1',center:[.26,.13],radius:[.22,.19],scale:.22},
+  {kind:'blob',channel:'head',center:[.73,.65],radius:[.24,.22],dx:.10,dy:.03}]},
+ warden:{parts:[
+  {kind:'blob',channel:'head',center:[.67,.70],radius:[.25,.24],dx:.11,dy:.035}]},
+ froststalker:{parts:[
+  {kind:'blob',channel:'head',center:[.68,.70],radius:[.23,.20],dx:.10,dy:.03},
+  {kind:'blob',channel:'jaw',center:[.70,.79],radius:[.13,.10],dx:.018,dy:.045},
+  {kind:'glow',channel:'spike1',center:[.30,.28],radius:[.12,.16],color:[.08,.23,.36]},
+  {kind:'glow',channel:'spike2',center:[.43,.24],radius:[.11,.17],color:[.08,.23,.36]},
+  {kind:'glow',channel:'spike3',center:[.55,.28],radius:[.10,.16],color:[.08,.23,.36]}]},
+ symbiote:{parts:[
+  {kind:'limb',channel:'left',root:[.30,.59],tip:[.43,.95],radius:.18,dx:.10,dy:-.035},
+  {kind:'limb',channel:'right',root:[.77,.56],tip:[.88,.90],radius:.16,dx:-.10,dy:-.025}]},
+ embermaw:{parts:[
+  {kind:'blob',channel:'head',center:[.70,.68],radius:[.23,.22],dx:.11,dy:.04},
+  {kind:'blob',channel:'jaw',center:[.74,.77],radius:[.14,.13],dx:.025,dy:.06}]},
+ ripper:{parts:[
+  {kind:'limb',channel:'right',root:[.68,.40],tip:[.95,.73],radius:.15,dx:-.10,dy:.05},
+  {kind:'limb',channel:'left',root:[.39,.48],tip:[.48,.94],radius:.15,dx:.10,dy:-.04}]},
+ mauler:{parts:[
+  {kind:'limb',channel:'left',root:[.23,.30],tip:[.16,.82],radius:.19,dx:.02,dy:-.18},
+  {kind:'limb',channel:'right',root:[.79,.30],tip:[.88,.79],radius:.18,dx:-.02,dy:-.18}]},
+ bileback:{parts:[
+  {kind:'sac',channel:'sac1',center:[.30,.23],radius:[.17,.16],scale:.40},
+  {kind:'sac',channel:'sac2',center:[.51,.08],radius:[.13,.09],scale:.40},
+  {kind:'sac',channel:'sac3',center:[.62,.17],radius:[.14,.12],scale:.40},
+  {kind:'blob',channel:'head',center:[.70,.71],radius:[.22,.20],dx:.09,dy:.025}]}
+});
+const basicAnatomyWeightCacheV698=new Map();
+function basicAnatomyEaseV698(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+function basicAnatomyWeightsV698(type,w,h){
+ const key=type+':'+w+'x'+h,old=basicAnatomyWeightCacheV698.get(key);if(old)return old;
+ const rig=BASIC_ANATOMY_RIGS_V698[type];if(!rig)return null;
+ const fields=rig.parts.map(part=>{
+  const data=new Uint8Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const nx=x/Math.max(1,w-1),ny=y/Math.max(1,h-1);let v=0;
+   if(part.kind==='limb'){
+    const [rx,ry]=part.root,vx=part.tip[0]-rx,vy=part.tip[1]-ry,l2=vx*vx+vy*vy;
+    const along=((nx-rx)*vx+(ny-ry)*vy)/l2,side=Math.abs((nx-rx)*vy-(ny-ry)*vx)/Math.sqrt(l2);
+    if(along>.06&&along<1.24&&side<part.radius)
+     v=basicAnatomyEaseV698((along-.06)/.55)*basicAnatomyEaseV698((part.radius-side)/(part.radius*.65))*basicAnatomyEaseV698((1.24-along)/.15);
+   }else{
+    const ax=(nx-part.center[0])/part.radius[0],ay=(ny-part.center[1])/part.radius[1],d=Math.hypot(ax,ay);
+    if(d<1)v=basicAnatomyEaseV698((1-d)/.5);
+   }
+   data[y*w+x]=Math.round(255*v);
+  }return data;
+ });
+ basicAnatomyWeightCacheV698.set(key,fields);return fields;
+}
+function basicAnatomySafeScaleV698(type,w,h,pose,fields){
+ const rig=BASIC_ANATOMY_RIGS_V698[type],cols=18,rows=18;
+ function mapped(x,y,scale){
+  const ix=Math.max(0,Math.min(w-1,Math.round(x))),iy=Math.max(0,Math.min(h-1,Math.round(y))),i=iy*w+ix;let dx=0,dy=0;
+  for(let k=0;k<rig.parts.length;k++){const part=rig.parts[k],amount=(pose[part.channel]||0)*fields[k][i]/255;if(!amount||part.kind==='glow')continue;
+   if(part.kind==='sac'){dx+=(x-part.center[0]*w)*part.scale*amount;dy+=(y-part.center[1]*h)*part.scale*amount;}
+   else{dx+=(part.dx||0)*w*amount;dy+=(part.dy||0)*h*amount;}}
+  return [x-Math.max(-w*.12,Math.min(w*.12,dx))*scale,y-Math.max(-h*.10,Math.min(h*.10,dy))*scale];
+ }
+ const area=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),base=(w-1)*(h-1)/(cols*rows);
+ function range(scale){let min=Infinity,max=-Infinity;const rowsOfPoints=[];
+  for(let y=0;y<=rows;y++){const row=[];for(let x=0;x<=cols;x++)row.push(mapped((w-1)*x/cols,(h-1)*y/rows,scale));rowsOfPoints.push(row)}
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const a=rowsOfPoints[y][x],b=rowsOfPoints[y][x+1],c=rowsOfPoints[y+1][x],d=rowsOfPoints[y+1][x+1];for(const r of [area(a,b,c)/base,area(d,c,b)/base]){min=Math.min(min,r);max=Math.max(max,r)}}
+  return {min,max};
+ }
+ let scale=1,q=range(scale);while((q.min<.4||q.max>2.2)&&scale>.06){scale*=.85;q=range(scale)}
+ return {scale,min:q.min,max:q.max};
+}
+function makeAnatomyAttackFrameV698(type,source,pose){
+ const rig=BASIC_ANATOMY_RIGS_V698[type],w=source.width,h=source.height,c=document.createElement('canvas');c.width=w;c.height=h;
+ const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(source,0,0);if(!rig||!pose)return c;
+ if(rig.parts.every(p=>Math.abs(pose[p.channel]||0)<1e-6))return c;
+ const original=g.getImageData(0,0,w,h),result=g.createImageData(w,h),src=original.data,dst=result.data,fields=basicAnatomyWeightsV698(type,w,h),safe=basicAnatomySafeScaleV698(type,w,h,pose,fields).scale;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=y*w+x,d=i*4;let dx=0,dy=0,cr=0,cg=0,cb=0;
+  for(let k=0;k<rig.parts.length;k++){
+   const part=rig.parts[k],amount=(pose[part.channel]||0)*fields[k][i]/255;if(!amount)continue;
+   if(part.kind==='glow'){cr+=part.color[0]*amount;cg+=part.color[1]*amount;cb+=part.color[2]*amount;}
+   else if(part.kind==='sac'){dx+=(x-part.center[0]*w)*part.scale*amount;dy+=(y-part.center[1]*h)*part.scale*amount;}
+   else{dx+=(part.dx||0)*w*amount;dy+=(part.dy||0)*h*amount;}
+  }
+  dx=Math.max(-w*.12,Math.min(w*.12,dx))*safe;dy=Math.max(-h*.10,Math.min(h*.10,dy))*safe;
+  if(!dx&&!dy){dst[d]=Math.min(255,src[d]+255*cr);dst[d+1]=Math.min(255,src[d+1]+255*cg);dst[d+2]=Math.min(255,src[d+2]+255*cb);dst[d+3]=src[d+3];continue;}
+  const sx=x-dx,sy=y-dy;if(sx<0||sy<0||sx>w-1||sy>h-1)continue;
+  const x0=Math.floor(sx),y0=Math.floor(sy),x1=Math.min(w-1,x0+1),y1=Math.min(h-1,y0+1),fx=sx-x0,fy=sy-y0;
+  const p0=(y0*w+x0)*4,p1=(y0*w+x1)*4,p2=(y1*w+x0)*4,p3=(y1*w+x1)*4;
+  const a0=(1-fx)*(1-fy)*src[p0+3],a1=fx*(1-fy)*src[p1+3],a2=(1-fx)*fy*src[p2+3],a3=fx*fy*src[p3+3],a=a0+a1+a2+a3;
+  if(a>0){dst[d]=Math.min(255,(src[p0]*a0+src[p1]*a1+src[p2]*a2+src[p3]*a3)/a+255*cr);dst[d+1]=Math.min(255,(src[p0+1]*a0+src[p1+1]*a1+src[p2+1]*a2+src[p3+1]*a3)/a+255*cg);dst[d+2]=Math.min(255,(src[p0+2]*a0+src[p1+2]*a1+src[p2+2]*a2+src[p3+2]*a3)/a+255*cb);dst[d+3]=a;}
+ }
+ g.putImageData(result,0,0);return c;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={BASIC_ANATOMY_RIGS_V698,basicAnatomyWeightsV698,basicAnatomySafeScaleV698,makeAnatomyAttackFrameV698};
+
+return {makeAnatomyAttackFrameV698};})();
+const {makeMaulerRigidFrameV698}=(()=>{const module=undefined;
+/* Experimental limb separation for mauler, not connected to the game. */
+'use strict';
+function maulerArmPathV698(g,w,h,side){
+ g.beginPath();
+ if(side==='left'){
+  g.moveTo(0,h*.395);g.lineTo(w*.21,h*.37);g.lineTo(w*.25,h*.46);g.lineTo(w*.24,h*.54);
+  g.lineTo(w*.31,h*.62);g.lineTo(w*.34,h*.73);g.lineTo(w*.30,h*.80);g.lineTo(w*.07,h*.80);g.lineTo(0,h*.72);g.closePath();
+ }else{
+  g.moveTo(w,h*.36);g.lineTo(w*.84,h*.35);g.lineTo(w*.81,h*.45);g.lineTo(w*.80,h*.54);
+  g.lineTo(w*.77,h*.62);g.lineTo(w*.76,h*.72);g.lineTo(w*.79,h*.79);g.lineTo(w,h*.79);g.closePath();
+ }
+}
+function makeMaulerRigidFrameV698(source,lift){
+ // The fists travel far to either side halfway through the overhead arc.
+ // Reserve enough transparent room for the full sweep, not just its peak.
+ const w=source.width,h=source.height,px=Math.ceil(w*.50),pt=Math.ceil(h*.24),pb=Math.ceil(h*.05);
+ const canvas=document.createElement('canvas');canvas.width=w+px*2;canvas.height=h+pt+pb;
+ canvas._basicRenderScaleV698=Math.max(canvas.width,canvas.height)/Math.max(w,h);
+ canvas._basicYOffsetRatioV698=(pb-pt)/(2*Math.max(w,h));
+ const g=canvas.getContext('2d');g.translate(px,pt);g.drawImage(source,0,0);
+ if(!(lift>1e-7))return canvas;
+ const q=Math.max(0,Math.min(1,lift/.85));
+ const layer=(side)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const q=c.getContext('2d');q.save();maulerArmPathV698(q,w,h,side);q.clip();q.drawImage(source,0,0);q.restore();return c};
+ const L=layer('left'),R=layer('right');g.save();g.globalCompositeOperation='destination-out';maulerArmPathV698(g,w,h,'left');g.fill();maulerArmPathV698(g,w,h,'right');g.fill();g.restore();
+ // The left fist overlaps the shin in the single flat source. Reconstruct only
+ // the small uncovered ankle area with a nearby patch of the same left leg.
+ // The unchanged source foot is painted in front to retain its silhouette.
+ g.save();g.globalAlpha=Math.min(1,q*4);g.beginPath();g.moveTo(w*.35,h*.60);g.lineTo(w*.43,h*.68);g.quadraticCurveTo(w*.39,h*.75,w*.31,h*.80);g.lineTo(w*.23,h*.84);g.lineTo(w*.18,h*.80);g.quadraticCurveTo(w*.23,h*.70,w*.35,h*.60);g.closePath();g.clip();
+ g.drawImage(source,w*.30,h*.57,w*.15,h*.18,w*.18,h*.60,w*.25,h*.24);g.restore();
+ g.save();g.beginPath();g.rect(w*.07,h*.80,w*.26,h*.20);g.clip();g.drawImage(source,0,0);g.restore();
+ function arm(im,x,y,a){g.save();g.translate(x,y);g.rotate(a*q);g.translate(-x,-y);g.drawImage(im,0,0);g.restore()}
+ arm(L,w*.16,h*.40,2.85);arm(R,w*.87,h*.39,-2.85);
+ return canvas;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={makeMaulerRigidFrameV698};
+
+return {makeMaulerRigidFrameV698};})();
+const {makeRipperBladesFrameV698}=(()=>{const module=undefined;
+/* Experimental segmented blades for the current V697 ripper sprite. */
+'use strict';
+function ripperBladePathV698(g,w,h,side){
+ g.beginPath();
+ if(side==='near'){
+  g.moveTo(.345*w,.54*h);g.lineTo(.415*w,.53*h);g.lineTo(.455*w,.63*h);
+  g.lineTo(.54*w,.87*h);g.lineTo(.55*w,.93*h);g.lineTo(.49*w,.88*h);
+  g.lineTo(.365*w,.67*h);g.closePath();
+ }else{
+  g.moveTo(.78*w,.31*h);g.lineTo(.86*w,.32*h);g.lineTo(.94*w,.41*h);
+  g.lineTo(.99*w,.54*h);g.lineTo(.99*w,.69*h);g.lineTo(.94*w,.76*h);
+  g.lineTo(.925*w,.65*h);g.lineTo(.89*w,.53*h);g.lineTo(.82*w,.43*h);g.closePath();
+ }
+}
+function makeRipperBladesFrameV698(source,left,right){
+ const w=source.width,h=source.height,px=Math.ceil(w*.18),py=Math.ceil(h*.08),c=document.createElement('canvas');
+ c.width=w+px*2;c.height=h+py*2;c._basicRenderScaleV698=Math.max(c.width,c.height)/Math.max(w,h);c._basicYOffsetRatioV698=0;
+ const g=c.getContext('2d');g.translate(px,py);g.drawImage(source,0,0);
+ const move=(side,amount,x,y,angle)=>{
+  if(!(amount>1e-6))return;
+  const layer=document.createElement('canvas');layer.width=w;layer.height=h;const q=layer.getContext('2d');q.save();ripperBladePathV698(q,w,h,side);q.clip();q.drawImage(source,0,0);q.restore();
+  g.save();g.globalCompositeOperation='destination-out';ripperBladePathV698(g,w,h,side);g.fill();g.restore();
+  g.save();g.translate(x*w,y*h);g.rotate(angle*Math.max(0,Math.min(1,amount)));g.translate(-x*w,-y*h);g.drawImage(layer,0,0);g.restore();
+ };
+ move('near',left,.39,.58,-.72);move('far',right,.82,.37,.76);
+ return c;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={makeRipperBladesFrameV698};
+
+return {makeRipperBladesFrameV698};})();
+const {makeClawAttackFrameV699}=(()=>{const module=undefined;
+/* Two articulated source-image claws. The supporting legs and shell stay put. */
+'use strict';
+function basicClawPathV699(g,type,side,w,h){
+ const p=type==='legacy_crawler'?(side==='near'?
+  [[.34,.52],[.45,.51],[.49,.62],[.56,.81],[.63,1.04],[.48,1.04],[.38,.84],[.33,.74]]:
+  [[.72,.47],[.86,.48],[.96,.65],[.98,.86],[.91,.91],[.85,.78],[.76,.67],[.71,.59]]):type==='crawler'?(side==='near'?
+  [[.46,.53],[.60,.53],[.65,.60],[.72,.81],[.76,1.04],[.60,1.04],[.53,.89],[.47,.79],[.45,.70]]:
+  [[.80,.47],[1.01,.47],[1.01,1.02],[.89,1.02],[.86,.74],[.80,.63]]):
+  (side==='near'?[[.18,.56],[.34,.55],[.40,.61],[.53,.86],[.53,1.03],[.37,1.03],[.16,.80],[.16,.68]]:
+   [[.71,.48],[.88,.48],[1.02,.62],[1.02,1.02],[.84,1.02],[.79,.75],[.70,.65]]);
+ g.beginPath();g.moveTo(p[0][0]*w,p[0][1]*h);for(let i=1;i<p.length;i++)g.lineTo(p[i][0]*w,p[i][1]*h);g.closePath();
+}
+function makeClawAttackFrameV699(type,source,near,far){
+ const w=source.width,h=source.height,px=Math.ceil(w*.16),py=Math.ceil(h*.10),c=document.createElement('canvas');
+ c.width=w+px*2;c.height=h+py*2;c._basicRenderScaleV698=Math.max(c.width,c.height)/Math.max(w,h);c._basicYOffsetRatioV698=0;
+ const g=c.getContext('2d');g.translate(px,py);g.drawImage(source,0,0);
+ const joints=type==='legacy_crawler'?{near:[.41,.58],far:[.79,.54]}:type==='crawler'?{near:[.55,.59],far:[.88,.53]}:{near:[.29,.61],far:[.80,.55]};
+ function rotate(side,amount,sign){
+  if(Math.abs(amount)<1e-5)return;
+  const layer=document.createElement('canvas');layer.width=w;layer.height=h;const l=layer.getContext('2d');
+  l.save();basicClawPathV699(l,type,side,w,h);l.clip();l.drawImage(source,0,0);l.restore();
+  g.save();g.globalCompositeOperation='destination-out';basicClawPathV699(g,type,side,w,h);g.fill();g.restore();
+  const [x,y]=joints[side];g.save();g.translate(x*w,y*h);g.rotate(sign*.65*Math.max(-.3,Math.min(1,amount)));g.translate(-x*w,-y*h);g.drawImage(layer,0,0);g.restore();
+  g.save();g.beginPath();g.ellipse(x*w,y*h,.07*w,.065*h,0,0,Math.PI*2);g.clip();g.drawImage(source,0,0);g.restore();
+ }
+ rotate('near',near,-1);rotate('far',far,1);return c;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={makeClawAttackFrameV699};
+
+return {makeClawAttackFrameV699};})();
+const {makeJawBiteFrameV699}=(()=>{const module=undefined;
+/* Open the visible lower jaw for the windup and close it on the bite. */
+'use strict';
+function basicJawPathV699(g,type,w,h){
+ const points=type==='runner'?[[.65,.69],[.75,.67],[.82,.70],[.84,.74],[.81,.79],[.72,.78],[.66,.75]]:
+  [[.63,.72],[.74,.70],[.81,.72],[.82,.77],[.78,.83],[.70,.85],[.63,.79]];
+ g.beginPath();g.moveTo(points[0][0]*w,points[0][1]*h);for(let i=1;i<points.length;i++)g.lineTo(points[i][0]*w,points[i][1]*h);g.closePath();
+}
+function makeJawBiteFrameV699(type,source,pose,anatomy){
+ const base=anatomy(type,source,{...pose,jaw:0}),w=base.width,h=base.height,px=Math.ceil(w*.10),py=Math.ceil(h*.10),c=document.createElement('canvas');
+ c.width=w+px*2;c.height=h+py*2;c._basicRenderScaleV698=Math.max(c.width,c.height)/Math.max(w,h);c._basicYOffsetRatioV698=0;
+ const g=c.getContext('2d');g.translate(px,py);g.drawImage(base,0,0);
+ const amount=Math.max(0,Math.min(1,pose?.jaw||0));if(amount<1e-5)return c;
+ const layer=document.createElement('canvas');layer.width=w;layer.height=h;const q=layer.getContext('2d');q.save();basicJawPathV699(q,type,w,h);q.clip();q.drawImage(base,0,0);q.restore();
+ g.save();g.globalCompositeOperation='destination-out';basicJawPathV699(g,type,w,h);g.fill();g.restore();
+ const x=(type==='runner'?.66:.65)*w,y=(type==='runner'?.70:.73)*h;
+ g.save();g.translate(x,y);g.rotate(.28*amount);g.translate(-x,-y);g.drawImage(layer,0,0);g.restore();
+ g.save();g.beginPath();g.ellipse(x,y,w*.045,h*.045,0,0,Math.PI*2);g.clip();g.drawImage(base,0,0);g.restore();
+ return c;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={makeJawBiteFrameV699};
+
+return {makeJawBiteFrameV699};})();
+const {makeBruteFistRigidFrameV698}=(()=>{const module=undefined;
+/* Experimental one-arm articulation from the unmodified V697 brute sprite. */
+'use strict';
+function bruteFistPathV698(g,w,h){
+ g.beginPath();g.moveTo(0,.40*h);g.lineTo(.16*w,.36*h);g.lineTo(.26*w,.39*h);
+ g.lineTo(.34*w,.48*h);g.lineTo(.37*w,.62*h);g.lineTo(.46*w,.71*h);
+ g.lineTo(.50*w,.80*h);g.lineTo(.50*w,1.02*h);g.lineTo(0,1.02*h);g.closePath();
+}
+function makeBruteFistRigidFrameV698(source,amount){
+ const w=source.width,h=source.height,px=Math.ceil(w*.30),py=Math.ceil(h*.16),c=document.createElement('canvas');c.width=w+2*px;c.height=h+2*py;
+ c._basicRenderScaleV698=Math.max(c.width,c.height)/Math.max(w,h);c._basicYOffsetRatioV698=0;
+ const g=c.getContext('2d');g.translate(px,py);g.drawImage(source,0,0);if(Math.abs(amount)<1e-7)return c;
+ const layer=document.createElement('canvas');layer.width=w;layer.height=h;const l=layer.getContext('2d');l.save();bruteFistPathV698(l,w,h);l.clip();l.drawImage(source,0,0);l.restore();
+ g.save();g.globalCompositeOperation='destination-out';bruteFistPathV698(g,w,h);g.fill();g.restore();
+ // Negative preparation pulls the large fist behind the shoulder; positive
+ // release swings the same intact fist forward into a punch.
+ g.save();g.translate(.17*w,.40*h);g.rotate(-.88*Math.max(-.68,Math.min(1,amount)));g.translate(-.17*w,-.40*h);g.drawImage(layer,0,0);g.restore();
+ // Retain a small original shoulder cap to keep the forearm connected.
+ g.save();g.beginPath();g.ellipse(.20*w,.43*h,.155*w,.135*h,0,0,Math.PI*2);g.clip();g.drawImage(source,0,0);g.restore();
+ return c;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={makeBruteFistRigidFrameV698};
+
+return {makeBruteFistRigidFrameV698};})();
+/* EVOLVE V656: one main-arm progression, clean rarity labels, single-weapon per-arm inventory icons. Save schema unchanged. */
+/* EVOLVE V655: parts labels and original-art-backed rework cards. Save schema unchanged. */
+/* EVOLVE V654: activate the V653 dual-arm growth/combat/card systems for public play; preserves legacy fallback. */
+/* EVOLVE weapon rework stage-2: isolated, side-effect-free game progression core.
+ * Intended for integration into V647; not auto-loaded by public page.
+ * No save key mutation, no forced rarity, no implicit ultimate evolution.
+ */
+(function(root,factory){
+ if(typeof module==='object'&&module.exports)module.exports=factory();
+ else root.EVOLVE_WEAPON_GROWTH_V1=factory();
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ const SKILLS=Object.freeze({
+  main:Object.freeze({
+   gun:Object.freeze(['rapid','multishot','damage','haste','pierce','bounce']),
+   electric:Object.freeze(['targets','damage','haste','death_burst','stun','overload']),
+   blade:Object.freeze(['combo','area','damage','haste','bleed','armor_break'])
+  }),
+  mini:Object.freeze({
+   gun:Object.freeze(['mini_rapid','mini_multishot','damage','haste','weak_mark','mini_bounce']),
+   electric:Object.freeze(['mini_targets','damage','haste','mini_death_burst','slow','link_range']),
+   blade:Object.freeze(['mini_cut','mini_combo','damage','haste','mini_bleed','push'])
+  })
+ });
+ const WEAPON_CAP=Object.freeze({main:7,mini:5});
+ const SKILL_CAP=5,SCHEMA=1;
+ const safeClone=x=>JSON.parse(JSON.stringify(x));
+ function validSlot(slot){if(slot!=='main'&&slot!=='mini')throw Error('Unknown weapon slot '+slot);return slot}
+ function validType(slot,type){if(!Object.prototype.hasOwnProperty.call(SKILLS[validSlot(slot)],type))throw Error('Unknown '+slot+' weapon type '+type);return type}
+ function makeSlot(slot,type){
+  if(type==null)return {type:null,level:0,skills:{},ranksUsed:0};
+  validType(slot,type);
+  return {type,level:1,ranksUsed:0,skills:Object.fromEntries(SKILLS[slot][type].map(k=>[k,{level:0,history:[]}]))};
+ }
+ function create({main='gun',mini=null}={}){
+  const current={version:SCHEMA,slots:{main:makeSlot('main',main),mini:makeSlot('mini',mini)},ultimate:{eligible:false,offered:false,chosen:false}};
+  function getState(){return safeClone(current)}
+  function eligible(){return !!(current.slots.main.type&&current.slots.mini.type&&current.slots.main.level===7&&current.slots.mini.level===5)}
+  function canUpgrade(slot,skill){
+   slot=validSlot(slot);const w=current.slots[slot];
+   return !!(w.type&&Object.prototype.hasOwnProperty.call(w.skills,skill)&&w.skills[skill].level<SKILL_CAP);
+  }
+  function upgrade(slot,skill,rarity='common'){
+   if(!canUpgrade(slot,skill))throw Error('Skill unavailable or maxed: '+slot+'/'+skill);
+   if(!['common','rare','epic','legendary','mythic'].includes(rarity))throw Error('Invalid rarity');
+   const w=current.slots[slot],s=w.skills[skill];
+   s.level++;s.history.push(rarity);w.ranksUsed++;
+   if(w.level<WEAPON_CAP[slot])w.level++;
+   current.ultimate.eligible=eligible();
+   return {slot,skill,rarity,skillLevel:s.level,weaponLevel:w.level,ultimateEligible:eligible()};
+  }
+  function allUpgradesAvailable(){
+   const cards=[];
+   for(const slot of ['main','mini']){
+    const w=current.slots[slot];if(!w.type)continue;
+    for(const skill of SKILLS[slot][w.type])if(canUpgrade(slot,skill))cards.push({slot,weapon:w.type,skill,toSkillLevel:w.skills[skill].level+1});
+   }
+   return cards;
+  }
+  // Player must explicitly choose a probabilistically offered ultimate card elsewhere.
+  function markUltimateOffered(){if(!eligible())throw Error('Cannot offer before both caps');current.ultimate.offered=true}
+  function chooseUltimate(){if(!eligible()||!current.ultimate.offered)throw Error('Ultimate not offered');current.ultimate.chosen=true}
+  function serialize(){return getState()}
+  function integrity(){
+   for(const slot of ['main','mini']){
+    const w=current.slots[slot];if(w.type===null)continue;validType(slot,w.type);
+    const count=Object.values(w.skills).reduce((n,x)=>n+x.level,0);
+    if(count!==w.ranksUsed)throw Error('Rank history mismatch');
+    if(w.level!==Math.min(WEAPON_CAP[slot],1+count))throw Error('Weapon level mismatch');
+    for(const [name,s] of Object.entries(w.skills)){
+     if(!SKILLS[slot][w.type].includes(name)||s.level<0||s.level>5||s.history.length!==s.level)throw Error('Skill rank or history invalid');
+    }
+   }
+   if(current.ultimate.eligible!==eligible())throw Error('Ultimate eligibility mismatch');
+   return true;
+  }
+  return Object.freeze({getState,canUpgrade,upgrade,allUpgradesAvailable,eligible,
+    markUltimateOffered,chooseUltimate,serialize,integrity});
+ }
+ return Object.freeze({version:SCHEMA,WEAPON_CAP,SKILL_CAP,SKILLS,create});
+});
+
+/* EVOLVE weapon rework stage-3: standalone graded card engine (NOT yet in V647 runtime).
+ * Common 60%, Rare 27%, Epic 10%, Legendary 2.7%, Mythic 0.3%.
+ * Every card raises skill by exactly ONE rank, independent of rarity.
+ * Weapon level cap 7/5 (provided by dependency). 3 choices; ultimate not guaranteed.
+ */
+(function(root,factory){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('./EVOLVE_WEAPON_GROWTH_V1.js'));
+ else root.EVOLVE_RARITY_CARDS_V1=factory(root.EVOLVE_WEAPON_GROWTH_V1);
+})(typeof globalThis!=='undefined'?globalThis:this,function(Growth){
+ 'use strict';
+ if(!Growth||Growth.version!==1)throw Error('Need EVOLVE_WEAPON_GROWTH_V1');
+ const RARITIES=Object.freeze([
+  {id:'common',ko:'일반',chance:.60}, {id:'rare',ko:'희귀',chance:.27},
+  {id:'epic',ko:'영웅',chance:.10}, {id:'legendary',ko:'전설',chance:.027},
+  {id:'mythic',ko:'신화',chance:.003}
+ ]);
+ const RANKS=Object.fromEntries(RARITIES.map((x,i)=>[x.id,i]));
+ const rule=(values,mode='sum',unit='percent')=>({values,mode,unit});
+ // Five values = what ONE selection of that grade grants, or its highest non-additive property.
+ // Numeric values are initial balance candidates, not live V647 stats.
+ const TABLE={
+  main:{
+   gun:{rapid:rule([.60,.68,.77,.87,1],'max','followupDamageRetention'),multishot:rule([.50,.60,.70,.85,1],'max','extraShotRetention'),damage:rule([.08,.10,.12,.16,.22]),haste:rule([.05,.06,.07,.09,.12]),pierce:rule([.50,.60,.70,.85,1],'max','pierceRetention'),bounce:rule([.40,.50,.60,.75,.90],'max','bounceRetention')},
+   electric:{targets:rule([0,.05,.10,.20,.35],'max','linkDistanceBonus'),damage:rule([.08,.10,.12,.16,.22]),haste:rule([.05,.06,.07,.09,.12]),death_burst:rule([4,5,6,8,11],'sum','range'),stun:rule([.18,.22,.27,.35,.45],'max','durationSeconds'),overload:rule([.15,.18,.22,.30,.40])},
+   blade:{combo:rule([.60,.70,.80,.90,1],'max','followupDamageRetention'),area:rule([.06,.08,.10,.13,.18]),damage:rule([.08,.10,.12,.16,.22]),haste:rule([.05,.06,.07,.09,.12]),bleed:rule([.05,.06,.08,.10,.14]),armor_break:rule([.03,.04,.05,.06,.09])}
+  },
+  mini:{
+   gun:{mini_rapid:rule([.45,.50,.58,.68,.80],'max','followupDamageRetention'),mini_multishot:rule([.40,.48,.56,.65,.80],'max','extraShotRetention'),damage:rule([.05,.06,.08,.10,.14]),haste:rule([.04,.05,.06,.08,.11]),weak_mark:rule([.02,.03,.04,.05,.06]),mini_bounce:rule([.35,.40,.50,.60,.75],'max','bounceRetention')},
+   electric:{mini_targets:rule([0,.05,.10,.15,.20],'max','linkDistanceBonus'),damage:rule([.05,.06,.08,.10,.14]),haste:rule([.04,.05,.06,.08,.11]),mini_death_burst:rule([2,3,4,5,7],'sum','range'),slow:rule([.02,.03,.04,.05,.07]),link_range:rule([.06,.08,.10,.13,.18])},
+   blade:{mini_cut:rule([.04,.05,.06,.08,.11]),mini_combo:rule([.45,.50,.60,.70,.85],'max','followupDamageRetention'),damage:rule([.05,.06,.08,.10,.14]),haste:rule([.04,.05,.06,.08,.11]),mini_bleed:rule([.03,.04,.05,.07,.10]),push:rule([4,5,6,8,11],'sum','worldDistance')}
+  }
+ };
+ const UTILITIES={
+  magnet:rule([.30,.42,.60,.90,1.50]),heal:rule([.50,.70,1,1,1],'instant','maxHPHealed'),
+  regen:rule([.05,.07,.10,.15,.25],'sum','maxHPper10s'),armor:rule([.03,.04,.05,.06,.08]),
+  max_hp:rule([.25,.35,.50,.75,1.25]),move:rule([.15,.21,.30,.45,.75]),
+  dash:rule([.15,.21,.30,.45,.75]),xp_bonus:rule([.15,.21,.30,.45,.75])
+ };
+ const LIMITS={magnet:3,regen:.50,armor:.30,max_hp:2.50,move:1.50,dash:.80,xp_bonus:2,weak_mark:.20,slow:.25,armor_break:.30};
+ const HEAL_PROTECTION=Object.freeze({
+  legendary:Object.freeze({shieldHits:3}),
+  mythic:Object.freeze({invulnerableSeconds:10,shieldHits:3})
+ });
+ const CATEGORY_WEIGHTS={main:.30,mini:.22,utility:.48}; // design placeholder; organ cards connected in later integration
+ const clone=x=>JSON.parse(JSON.stringify(x));
+ function rollRarity(rng){let r=rng(),sum=0;for(const v of RARITIES){sum+=v.chance;if(r<sum)return v.id;}return 'mythic'}
+ function validateTables(){
+  let count=0;
+  for(const slot of ['main','mini'])for(const [type,skills] of Object.entries(Growth.SKILLS[slot])){
+   const rules=TABLE[slot][type];
+   for(const skill of skills){if(!rules[skill]||rules[skill].values.length!==5)throw Error('Missing grade table '+slot+'/'+type+'/'+skill);count++}
+   if(Object.keys(rules).length!==6)throw Error('Unexpected table skills');
+  }
+  if(count!==36||Object.keys(UTILITIES).length!==8)throw Error('Wrong number of skill branches');
+  if(Math.abs(RARITIES.reduce((n,x)=>n+x.chance,0)-1)>1e-9)throw Error('Rarity weight total != 1');
+  return true;
+ }
+ validateTables();
+ function create({main='gun',mini=null,random=Math.random,ultimateChance=0}={}){
+  if(!(ultimateChance>=0&&ultimateChance<=1))throw Error('Ultimate chance 0..1');
+  const growth=Growth.create({main,mini});
+  const utilities=Object.fromEntries(Object.keys(UTILITIES).map(k=>[k,{level:0,history:[]}]));
+  const events=[];let offerSerial=0,offers=[],ultimateCardTaken=false;
+  function choices(){
+   const list=growth.allUpgradesAvailable().map(w=>({...w,category:w.slot}));
+   for(const key of Object.keys(UTILITIES)){
+    const utility=utilities[key];
+    if(utility.level>=5||(Object.hasOwn(LIMITS,key)&&aggregate('utility',key).value>=LIMITS[key]))continue;
+    list.push({category:'utility',skill:key,toSkillLevel:utility.level+1});
+   }
+   return list;
+  }
+  function displayValue(card){
+   if(card.category==='ultimate')return null;
+   const rule=card.category==='utility'?UTILITIES[card.skill]:TABLE[card.slot][card.weapon][card.skill];
+   const listed=rule.values[RANKS[card.rarity]];
+   const isUtility=card.category==='utility',cap=isUtility?LIMITS[card.skill]:undefined;
+   const amount=cap===undefined?listed:Number(Math.max(0,Math.min(listed,cap-aggregate('utility',card.skill).value)).toFixed(6));
+   const protection=isUtility&&card.skill==='heal'?HEAL_PROTECTION[card.rarity]:null;
+   return {amount,unit:rule.unit,stackMode:rule.mode,...protection};
+  }
+  function offerThree(){
+   const candidates=choices();offers=[];offerSerial++;
+   while(candidates.length&&offers.length<3){
+    const weight=candidates.reduce((a,c)=>a+(CATEGORY_WEIGHTS[c.category]||0)/(
+      c.category==='utility'?Object.keys(UTILITIES).length:Growth.SKILLS[c.category][c.weapon].length),0);
+    let pick=random()*weight,idx=candidates.length-1;
+    for(let i=0;i<candidates.length;i++){
+     pick-=(CATEGORY_WEIGHTS[candidates[i].category]||0)/(
+      candidates[i].category==='utility'?Object.keys(UTILITIES).length:Growth.SKILLS[candidates[i].category][candidates[i].weapon].length);
+     if(pick<0){idx=i;break}
+    }
+    const c=candidates.splice(idx,1)[0];
+    offers.push({...c,rarity:rollRarity(random),offerId:offerSerial+':'+offers.length});
+   }
+   // Once both weapons have reached their max, a new level-up MAY offer an ultimate.
+   // This does not automatically activate ultimate, guarantee the card, or consume a second rank.
+   if(!ultimateCardTaken&&growth.eligible()&&random()<ultimateChance){
+    offers.splice(Math.floor(random()*offers.length),1,{category:'ultimate',offerId:offerSerial+':U',name:'궁극 진화'});
+   }
+   return clone(offers.map(c=>({...c,value:displayValue(c)})));
+  }
+  function take(offerId){
+   const card=offers.find(x=>x.offerId===offerId);
+   if(!card)throw Error('Only an actually offered card may be chosen');
+   let result;
+   if(card.category==='ultimate'){
+    growth.markUltimateOffered();growth.chooseUltimate();ultimateCardTaken=true;result={ultimate:true};
+   }else if(card.category==='utility'){
+    const v=utilities[card.skill];if(v.level>=5)throw Error('Utility capped');
+    v.level++;v.history.push(card.rarity);result={skillLevel:v.level};
+   }else result=growth.upgrade(card.slot,card.skill,card.rarity);
+   events.push({category:card.category,skill:card.skill??null,rarity:card.rarity??null,result});
+   offers=[];return clone(result);
+  }
+  function aggregate(category,skill){
+   let history,rule;
+   if(category==='utility'){history=utilities[skill]?.history;rule=UTILITIES[skill]}
+   else{
+    const w=growth.getState().slots[category];if(!w?.type)return null;
+    rule=TABLE[category][w.type][skill];history=w.skills[skill]?.history;
+   }
+   if(!rule||!history)return null;
+   const all=history.map(tier=>rule.values[RANKS[tier]]),maxTier=history.length?history.reduce((a,b)=>RANKS[a]>=RANKS[b]?a:b):null;
+   let value=rule.mode==='max'?(all.length?Math.max(...all):0):all.reduce((n,x)=>n+x,0);
+   if(Object.hasOwn(LIMITS,skill))value=Math.min(value,LIMITS[skill]);
+   if(rule.mode==='instant')value=all.length?all[all.length-1]:0; // per-choice heal, not a cumulative buff
+   return {level:history.length,value:Number(value.toFixed(6)),unit:rule.unit,stackMode:rule.mode,highestRarity:maxTier,history:history.slice()};
+  }
+  function read(){return clone({growth:growth.getState(),utilities,selectedCards:events.length,ultimateCardTaken,events})}
+  return Object.freeze({growth,choices,offerThree,take,read,aggregate,rollRarity:()=>rollRarity(random)});
+ }
+ return Object.freeze({version:1,RARITIES,TABLE,UTILITIES,LIMITS,CATEGORY_WEIGHTS,rollRarity,validateTables,create});
+});
+
+/* EVOLVE V647 independent main / mini weapon combat kernel — offline integration candidate.
+   No browser storage, DOM, GitHub, image or legacy global mutation.
+   A V647 adapter must supply a host with enemy query/damage/visual emission; this module
+   never silently installs into the running public game. */
+(function(root,factory){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('./EVOLVE_RARITY_CARDS_V1.js'));
+ else root.EVOLVE_DUAL_COMBAT_V1=factory(root.EVOLVE_RARITY_CARDS_V1);
+})(typeof globalThis!=='undefined'?globalThis:this,function(Cards){
+ 'use strict';
+ if(!Cards||Cards.version!==1)throw Error('EVOLVE cards V1 needed');
+ const EQUIPMENT=Object.freeze({arm_cannon:'gun',arm_electric:'electric',arm_blades:'blade'});
+ const CONFIG=Object.freeze({main:Object.freeze({scale:1,damage:1,range:1,baseDelay:.88}),mini:Object.freeze({scale:.60,damage:.40,range:.80,baseDelay:1.08})});
+ const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
+ const copy=o=>JSON.parse(JSON.stringify(o));
+ function identify(equipped){
+  const main=EQUIPMENT[equipped?.arm1]||null,mini=EQUIPMENT[equipped?.arm2]||null;
+  return {main,mini};
+ }
+ function create({equipped={arm1:'arm_cannon',arm2:null},host,random=Math.random,ultimateChance=0}={}){
+  if(!host||typeof host.emit!=='function'||typeof host.enemies!=='function')throw Error('Host must implement emit and enemies');
+  const setup=identify(equipped),cards=Cards.create({...setup,random,ultimateChance});
+  let time=0,shots=0,events=[],paused=false;
+  const cooldown={main:0,mini:0};
+  function get(slot,skill){return Number(cards.aggregate(slot,skill)?.value)||0;}
+  function getSkillLevel(slot,skill){return cards.aggregate(slot,skill)?.level||0;}
+  function targetFor(slot,type){
+   // Allocation-free nearest-target scan: O(n), not O(n log n) sorting.
+   // Important during the intended 400+ monster horde phase on mobile.
+   // V659 GP02: offhand target acquisition must match the *actual* attack reach.
+   // Electric mini's initial hit limit is 270 * rangeScale (not 340), and the
+   // mini blade sweep reaches 68 * (1+mini_cut) * rangeScale (not 105).
+   // Other weapons keep their old target range; this does not buff damage/range.
+   const miniElectric=slot==='mini'&&type==='electric';
+   const miniBlade=slot==='mini'&&type==='blade';
+   const coreRange=(host.coreProfile?.()?.range??100)/100;
+   const range=(miniElectric?270:miniBlade?68*(1+get(slot,'mini_cut')):
+      type==='gun'?330:type==='electric'?340:105)*CONFIG[slot].range*coreRange;
+   const origin=host.origin?.(slot)||{x:0,y:0};
+   let nearest=null,nearestSq=Infinity;
+   for(const e of host.enemies()){
+    if(!e||e.dead||!(e.hp>0))continue;
+    const dx=e.x-origin.x,dy=e.y-origin.y,distSq=dx*dx+dy*dy;
+    const allowed=range+(miniElectric?0:(e.r||0)); // mini electric's primary limit ignores enemy radius
+    if(distSq>allowed*allowed||distSq>=nearestSq)continue;
+    if(host.visible?.(origin,e)===false)continue;
+    nearest=e;nearestSq=distSq;
+   }
+   return nearest;
+  }
+  function trigger(slot,external){
+   const type=setup[slot];if(!type)return null;
+   const target=external||targetFor(slot,type);if(!target)return null;
+   const c=CONFIG[slot],origin=host.origin?.(slot)||{x:0,y:0};
+   const dmgBase={gun:14,electric:24,blade:20}[type]*c.damage;
+   const dmg=clamp(dmgBase*(1+get(slot,'damage')),0,1e6);
+   // Skill models are supplied by 50/60% modules; this is the independent per-slot dispatch.
+   const coreRangeScale=(host.coreProfile?.()?.range??100)/100;
+   const event={slot,type,origin:{...origin},target,baseDamage:dmg,scale:c.scale,
+    rangeScale:c.range*coreRangeScale,coreRangeScale,time,serial:++shots};
+   const result=host.emit(event);
+   events.push({slot,type,serial:event.serial,time});if(events.length>96)events.shift();
+   return result===undefined?event:result;
+  }
+  function step(dt){
+   if(!(Number.isFinite(dt)&&dt>=0&&dt<=.25))throw Error('Invalid simulation step');
+   if(paused)return [];
+   time+=dt;const fired=[];
+   for(const slot of ['main','mini']){
+    const type=setup[slot];if(!type)continue;
+    cooldown[slot]=Math.max(-.25,cooldown[slot]-dt);
+    if(cooldown[slot]>0)continue;
+    const target=targetFor(slot,type);
+    if(target){const ev=trigger(slot,target);if(ev)fired.push(ev);
+      const haste=clamp(get(slot,'haste'),0,1);
+      const coreFrequency=(host.coreProfile?.()?.attackSpeed??100)/100;
+      cooldown[slot]=Math.max(.14,CONFIG[slot].baseDelay/((1+haste)*coreFrequency));
+    }else cooldown[slot]=.08;
+   }
+   return fired;
+  }
+  function read(){return copy({version:1,equipped:setup,visualSize:{main:CONFIG.main.scale,mini:CONFIG.mini.scale},time,shots,cooldown,events,progress:cards.read()})}
+  function setPaused(v){paused=!!v}
+  return Object.freeze({cards,step,trigger,read,setPaused,getSkillLevel,getBonus:(slot,key)=>get(slot,key)});
+ }
+ return Object.freeze({version:1,CONFIG,EQUIPMENT,identify,create});
+});
+
+/* EVOLVE stage-100: optimized real gun + mini-gun projectile/burst/pierce/bounce/mark behavior.
+   World-agnostic combat kernel. V647 source compatibility requires explicit adapter.
+   No implicit UI/save changes. All volley phases have budgets to protect mobile FPS. */
+(function(root,factory){
+ if(typeof module==='object'&&module.exports)module.exports=factory();
+ else root.EVOLVE_GUN_SKILLS_V1=factory();
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ const MAX_VOLLEY_PROJECTILES=24,MAX_QUEUED_BURSTS=40,MAX_LIVE_PROJECTILES=320;
+ const SPEED=385,PI2=Math.PI*2;
+ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+ const distance2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
+ function create({host,cards}={}){
+  if(!host||typeof host.enemies!=='function'||typeof host.damage!=='function')throw Error('host.enemies / host.damage required');
+  if(!cards||typeof cards.aggregate!=='function')throw Error('card grade/level aggregation required');
+  let time=0,serial=0,projectiles=[],scheduled=[],counts={main:0,mini:0,hits:0,bounces:0,pierces:0,marks:0,spawnDropped:0};
+  const marks=new WeakMap();
+  function a(slot,skill){return cards.aggregate(slot,skill)||{level:0,value:0,highestRarity:null}}
+  function params(slot){const mini=slot==='mini';const level=key=>a(slot,key).level;
+   const val=key=>a(slot,key).value;
+   const rapid=level(mini?'mini_rapid':'rapid');const multi=level(mini?'mini_multishot':'multishot');
+   const extra=val(mini?'mini_multishot':'multishot');const ret=val(mini?'mini_rapid':'rapid');
+   return {mini,rapid,multi,bursts:1+Math.ceil(rapid/2),bullets:1+multi,
+    retentionBurst:rapid?Math.max(.01,ret):1,retentionExtra:multi?Math.max(.01,extra):1,
+    damageBonus:val('damage'),haste:val('haste'),
+    pierce:mini?0:Math.ceil(level('pierce')/2),pierceRetention:mini?1:(level('pierce')?val('pierce'):1),
+    bounce:Math.ceil(level(mini?'mini_bounce':'bounce')/2),bounceRetention:level(mini?'mini_bounce':'bounce')?val(mini?'mini_bounce':'bounce'):1,
+    mark:mini?clamp(val('weak_mark'),0,.20):0,markDuration:2.5,
+    range:mini?265:345};
+  }
+  function emitBullet(b){
+   if(projectiles.length>=MAX_LIVE_PROJECTILES){counts.spawnDropped++;return null}
+   projectiles.push(b);host.spawn?.(b);counts[b.slot]++;return b;
+  }
+  function launchBurst(job){
+   const {event,settings,burst}=job,origin=burst>0?(host.origin?.(event.slot)||event.origin):event.origin,target=event.target;
+   if(!target||target.dead)return 0;
+   const baseAngle=Math.atan2(target.y-origin.y,target.x-origin.x);
+   const bullets=Math.min(settings.bullets,MAX_VOLLEY_PROJECTILES);
+   let fired=0;
+   for(let j=0;j<bullets;j++){
+    const angle=baseAngle+(j-(bullets-1)/2)*.082;
+    const retBurst=burst===0?1:settings.retentionBurst;
+    const retExtra=j===0?1:settings.retentionExtra;
+    const damage=event.baseDamage*retBurst*retExtra; // already contains this slot's graded damage bonus
+    if(emitBullet({id:++serial,slot:event.slot,weapon:'gun',x:origin.x,y:origin.y,
+      vx:Math.cos(angle)*SPEED,vy:Math.sin(angle)*SPEED,r:settings.mini?2.7:4.6,
+      scale:event.scale,life:settings.range/SPEED+.09,range:settings.range,
+      damage,remainingPierce:settings.pierce,remainingBounce:settings.bounce,
+      pierceRetention:settings.pierceRetention,bounceRetention:settings.bounceRetention,
+      mark:settings.mark,markDuration:settings.markDuration,seen:new Set(),dead:false}))fired++;
+   }
+   if(fired)host.vfx?.({kind:settings.mini?'miniGunMuzzle':'gunMuzzle',slot:event.slot,count:fired,angle:baseAngle});
+   return fired;
+  }
+  function fire(event){
+   if(event.type!=='gun')return 0;
+   const settings=params(event.slot);
+   settings.range*=event.coreRangeScale??1;
+   const max=Math.min(settings.bursts*settings.bullets,MAX_VOLLEY_PROJECTILES),actualBursts=Math.ceil(max/settings.bullets);
+   let count=launchBurst({event,settings,burst:0});
+   for(let b=1;b<actualBursts;b++){
+    if(scheduled.length>=MAX_QUEUED_BURSTS){counts.spawnDropped+=settings.bullets;break}
+    scheduled.push({event:{...event,origin:{...event.origin}},settings,burst:b,due:time+b*.095});
+   }
+   return count;
+  }
+  function markDamageMultiplier(enemy){const x=marks.get(enemy);return x&&x.until>time?1+x.bonus:1}
+  function chooseBounce(projectile,source){
+   let next=null,best=Infinity;for(const e of host.enemies()){
+    if(!e||e===source||e.dead||e.hp<=0||projectile.seen.has(e)||host.visible?.(projectile,e)===false)continue;
+    const d=distance2(projectile,e);if(d<best&&d<=projectile.range*projectile.range){best=d;next=e}
+   }
+   return next;
+  }
+  function hit(b,e){
+   if(!b||b.dead||!e||e.dead||b.seen.has(e))return {hit:false};
+   b.seen.add(e);const damage=b.damage*markDamageMultiplier(e);
+   host.damage(e,damage,{source:'gun',slot:b.slot,bulletId:b.id});counts.hits++;
+   if(b.mark>0){const previous=marks.get(e);marks.set(e,{until:time+b.markDuration,bonus:clamp(Math.max(previous?.bonus||0,b.mark),0,.20)});counts.marks++}
+   if(b.remainingPierce>0){b.remainingPierce--;b.damage*=b.pierceRetention;counts.pierces++;return {hit:true,continue:true,pierced:true}}
+   if(b.remainingBounce>0){const next=chooseBounce(b,e);if(next){const speed=Math.hypot(b.vx,b.vy),angle=Math.atan2(next.y-b.y,next.x-b.x);
+     b.vx=Math.cos(angle)*speed;b.vy=Math.sin(angle)*speed;b.damage*=b.bounceRetention;b.remainingBounce--;b.life=Math.max(.09,b.range/speed);counts.bounces++;return {hit:true,continue:true,bounced:true};}}
+   b.dead=true;return {hit:true,continue:false};
+  }
+  function step(dt){
+   if(!(dt>=0&&Number.isFinite(dt)&&dt<=.25))throw Error('dt out of bounds');
+   time+=dt;let bursted=0;
+   for(let i=scheduled.length-1;i>=0;i--){if(scheduled[i].due<=time&&bursted<MAX_QUEUED_BURSTS){const job=scheduled.splice(i,1)[0];bursted++;launchBurst(job)}}
+   // Spatial-hash broad phase: one grid build per update, not N bullets × M enemies.
+   // Enemies are indexed into ALL cells overlapped by their collision disks;
+   // this avoids missing giant enemies without guessing a max radius.
+   // Skip the expensive O(monsters) spatial grid when no gun projectiles are alive.
+   // Electric-only and blade-only loadouts must not scan hundreds of mobs for an idle gun.
+   // Scheduled volleys have already been processed above; time/marks still advance.
+   if(!projectiles.length)return {active:0,scheduled:scheduled.length,bursts:bursted};
+   const cellSize=72, grid=new Map();
+   if(host.autoCollide){for(const e of host.enemies()){
+     if(!e||e.dead||e.hp<=0)continue;
+     const rr=Math.max(0,Number(e.r)||6);
+     const l=Math.floor((e.x-rr)/cellSize),r=Math.floor((e.x+rr)/cellSize),
+       top=Math.floor((e.y-rr)/cellSize),bot=Math.floor((e.y+rr)/cellSize);
+     for(let yy=top;yy<=bot;yy++)for(let xx=l;xx<=r;xx++){
+       const key=xx+','+yy,group=grid.get(key);
+       if(group)group.push(e);else grid.set(key,[e]);
+     }
+   }}
+   for(const b of projectiles){if(b.dead)continue;
+     const sx=b.x,sy=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
+     if(host.autoCollide){
+       const l=Math.floor((Math.min(sx,b.x)-b.r)/cellSize),r=Math.floor((Math.max(sx,b.x)+b.r)/cellSize),
+         top=Math.floor((Math.min(sy,b.y)-b.r)/cellSize),bot=Math.floor((Math.max(sy,b.y)+b.r)/cellSize);
+       const checked=new Set();
+       const dx=b.x-sx,dy=b.y-sy,den=dx*dx+dy*dy;
+       outer:for(let yy=top;yy<=bot;yy++)for(let xx=l;xx<=r;xx++){
+         for(const e of grid.get(xx+','+yy)||[]){
+           if(checked.has(e))continue;checked.add(e);
+           if(e.dead||e.hp<=0||b.dead||b.seen.has(e))continue;
+           const rad=(e.r||6)+b.r;
+           const u=den?clamp(((e.x-sx)*dx+(e.y-sy)*dy)/den,0,1):0;
+           if((e.x-sx-u*dx)**2+(e.y-sy-u*dy)**2<=rad*rad)hit(b,e);
+           if(b.dead)break outer;
+         }
+       }
+     }
+     if(b.life<=0)b.dead=true;
+   }
+   projectiles=projectiles.filter(b=>!b.dead);return {active:projectiles.length,scheduled:scheduled.length,bursts:bursted};
+  }
+  function reset(){time=0;serial=0;projectiles=[];scheduled=[];counts={main:0,mini:0,hits:0,bounces:0,pierces:0,marks:0,spawnDropped:0}}
+  function snapshot(){return {time,active:projectiles.length,scheduled:scheduled.length,counts:{...counts}}}
+  return Object.freeze({fire,hit,step,reset,params,snapshot,markDamageMultiplier,projectiles:()=>projectiles.slice()});
+ }
+ return Object.freeze({version:1,create,MAX_VOLLEY_PROJECTILES,MAX_LIVE_PROJECTILES});
+});
+
+/* EVOLVE stage-60: independent main/mini electric chain and slash attack kernel.
+   Each arm attacks separately; death burst is strictly non-recursive and never
+   alters XP pickup physics. Damage can be verified in a dummy world off-line. */
+(function(root,factory){
+ if(typeof module==='object'&&module.exports)module.exports=factory();
+ else root.EVOLVE_ARC_BLADE_SKILLS_V1=factory();
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ const MAX_CHAIN=8,MAX_CHAIN_BURSTS_PER_TICK=12,MAX_BURST_TARGETS=24,MAX_SLASH_TARGETS=32;
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ function create({host,cards,random=Math.random}={}){
+  if(!host||typeof host.enemies!=='function'||typeof host.damage!=='function')throw Error('host.enemies/host.damage required');
+  if(!cards||typeof cards.aggregate!=='function')throw Error('cards.aggregate required');
+  let time=0,damageEvents=0,pulses=0,slashes=0,chains=0,blockedRebursts=0;
+  const attackTicks={main:0,mini:0},pendingBurst=[],pendingSlash=[],bleeds=new Map();
+  function a(slot,key){return cards.aggregate(slot,key)||{level:0,value:0}}
+  const lv=(slot,key)=>Math.min(5,Math.max(0,a(slot,key).level||0));
+  const val=(slot,key)=>Math.max(0,Number(a(slot,key).value)||0);
+  function viable(e){return !!e&&!e.dead&&(e.hp||0)>0}
+  function apply(e,damage,ctx,mayBurst=false,origin=null,slot='main'){
+   if(!viable(e))return false;const hp=e.hp;
+   host.damage(e,Math.max(0,damage),ctx);damageEvents++;
+   if(hp>0&&(!viable(e))&&mayBurst)queueBurst(origin||e,slot);
+   return true;
+  }
+  function queueBurst(where,slot){
+   const mini=slot==='mini',name=mini?'mini_death_burst':'death_burst',level=lv(slot,name);
+   if(!level)return;
+   if(pendingBurst.length<MAX_CHAIN_BURSTS_PER_TICK){pendingBurst.push({slot,x:where.x,y:where.y,radius:(mini?24:36)+val(slot,name),damage:(mini?5:10)*(1+level*.18)});}
+  }
+  function processBurst(max=MAX_CHAIN_BURSTS_PER_TICK){
+   let count=0;while(pendingBurst.length&&count<max){const b=pendingBurst.shift();count++;pulses++;
+    const candidates=host.enemies().filter(e=>viable(e)&&dist(e,b)<=b.radius+(e.r||0)).sort((a,z)=>dist(a,b)-dist(z,b));
+    for(const e of candidates.slice(0,MAX_BURST_TARGETS)){
+     // mayBurst=false GUARANTEES no infinite death explosion, even on lethal hit.
+     apply(e,b.damage,{source:'electric_death_burst',slot:b.slot},false);
+    }
+    host.vfx?.({kind:'electricDeathBurst',slot:b.slot,x:b.x,y:b.y,radius:b.radius});
+   }
+   return count;
+  }
+  function electric(event){
+   if(event.type!=='electric')return 0;
+   const slot=event.slot,mini=slot==='mini';
+   const count=mini?1+Math.ceil(lv(slot,'mini_targets')/2):1+lv(slot,'targets');
+   const bonus=mini?val(slot,'mini_targets')+val(slot,'link_range'):val(slot,'targets');
+   const maxRange=(mini?115:145)*(1+bonus)*(event.coreRangeScale??1),initialRange=(mini?270:360)*event.rangeScale;
+   const hit=[],primary=event.target,all=host.enemies().filter(viable);
+   if(!viable(primary)||dist(primary,event.origin)>initialRange)return 0;
+   let last=event.origin;
+   while(hit.length<Math.min(MAX_CHAIN,count)){
+    let target=null,best=Infinity;
+    for(const e of all){if(!viable(e)||hit.includes(e))continue;
+     const d=dist(last,e);if(d>(hit.length?maxRange:initialRange)+(e.r||0)||host.visible?.(last,e)===false)continue;
+     const score=d+(hit.length===0&&e!==primary?5:0);
+     if(score<best){target=e;best=score}
+    }
+    if(!target)break;
+    hit.push(target);
+    const damage=event.baseDamage*(1-.07*(hit.length-1));
+    const shock=lv(slot,mini?'slow':'stun');
+    if(shock){if(mini){target.slow=Math.max(target.slow||0,Math.min(.25,val(slot,'slow')))}
+      else if(target.elite||target.finalBoss){target.slow=Math.max(target.slow||0,.08+shock*.015)}
+      else if(random()<Math.min(.48,shock*.08)){target.stunned=Math.max(target.stunned||0,val(slot,'stun'))}}
+    apply(target,damage,{source:'electric',slot,hop:hit.length},true,target,slot);
+    host.vfx?.({kind:'arc',slot,from:{x:last.x,y:last.y},to:{x:target.x,y:target.y},hop:hit.length});
+    last=target;
+   }
+   attackTicks[slot]++;const over=mini?0:lv(slot,'overload');
+   if(over){const cycle=over>=5?4:over>=3?5:6;
+    if(attackTicks[slot]%cycle===0){const extra=event.baseDamage*(.45+val(slot,'overload'));
+      for(const target of hit.slice(0,Math.min(3,hit.length)))apply(target,extra,{source:'electric_overload',slot},false);
+      host.vfx?.({kind:'arcOverload',slot,targets:hit.length});
+    }}
+   chains++;return hit.length;
+  }
+  function blade(event){
+   if(event.type!=='blade')return 0;
+   const slot=event.slot,mini=slot==='mini',combo=lv(slot,mini?'mini_combo':'combo');
+   const count=1+Math.ceil(combo/2),maxAngle=mini?Math.PI*.76:Math.PI*.92;
+   const radius=(mini?68:105)*(1+val(slot,mini?'mini_cut':'area'))*event.rangeScale;
+   const angle=Math.atan2(event.target.y-event.origin.y,event.target.x-event.origin.x);
+   let countHits=0;
+   for(let i=0;i<count;i++){
+    if(i>0){pendingSlash.push({event:{...event,origin:{...event.origin}},idx:i,due:time+i*.10,maxAngle,radius,angle,combo});continue}
+    countHits+=sweep(event,0,maxAngle,radius,angle,combo);
+   }
+   return countHits;
+  }
+  function sweep(event,idx,maxAngle,radius,angle,combo){
+   const slot=event.slot,mini=slot==='mini';slashes++;
+   const retention=idx===0?1:(mini?val(slot,'mini_combo'):val(slot,'combo'));
+   const bleed=lv(slot,mini?'mini_bleed':'bleed');let n=0;
+   const options=host.enemies().filter(viable).sort((a,b)=>dist(event.origin,a)-dist(event.origin,b));
+   for(const e of options){if(n>=MAX_SLASH_TARGETS)break;
+    const d=dist(event.origin,e);if(d>radius+(e.r||0)||host.visible?.(event.origin,e)===false)continue;
+    const ea=Math.atan2(e.y-event.origin.y,e.x-event.origin.x),delta=Math.atan2(Math.sin(ea-angle),Math.cos(ea-angle));
+    if(Math.abs(delta)>maxAngle/2)continue;
+    const before=e.hp,base=event.baseDamage*retention;
+    const armorFactor=1-clamp(e.armor||0,0,.8)*(1-clamp(mini?0:val(slot,'armor_break'),0,.30));
+    apply(e,base*armorFactor,{source:'blade',slot,combo:idx},false);n++;
+    if(bleed&&viable(e)){
+      const p=bleeds.get(e)||{slot,damage:0,until:0,last:time,stacks:0};
+      p.damage=Math.max(p.damage,event.baseDamage*val(slot,mini?'mini_bleed':'bleed')/12);
+      p.stacks=Math.min(2,p.stacks+1);p.until=time+3;p.slot=slot;bleeds.set(e,p);
+    }
+    if(mini&&lv(slot,'push')&&viable(e)&&!e.finalBoss){
+      const shift=Math.min(30,val(slot,'push'));
+      const ux=(e.x-event.origin.x)/(d||1),uy=(e.y-event.origin.y)/(d||1);
+      host.push?.(e,ux*shift,uy*shift);
+    }
+    if(before>0&&!viable(e))host.vfx?.({kind:'bladeKill',slot,x:e.x,y:e.y});
+   }
+   host.vfx?.({kind:mini?'miniSlash':'mainSlash',slot,x:event.origin.x,y:event.origin.y,angle,radius,targets:n});
+   return n;
+  }
+  function step(dt){
+   if(!(dt>=0&&Number.isFinite(dt)&&dt<=.25))throw Error('dt out of range');time+=dt;
+   let swings=0;for(let i=pendingSlash.length-1;i>=0;i--){const p=pendingSlash[i];if(p.due>time)continue;
+    pendingSlash.splice(i,1);const origin=host.origin?.(p.event.slot)||p.event.origin,angle=Math.atan2(p.event.target.y-origin.y,p.event.target.x-origin.x);sweep({...p.event,origin},p.idx,p.maxAngle,p.radius,angle,p.combo);swings++;
+   }
+   let bleedTicks=0;for(const [e,b] of bleeds){if(time>=b.until||!viable(e)){bleeds.delete(e);continue;}
+    if(time-b.last>=.25){const count=Math.min(4,Math.floor((time-b.last)/.25));b.last+=count*.25;
+     apply(e,b.damage*b.stacks*count,{source:'blade_bleed',slot:b.slot},false);bleedTicks+=count;
+    }}
+   return {bursts:processBurst(),slashes:swings,bleedTicks};
+  }
+  function reset(){time=0;damageEvents=0;pulses=0;slashes=0;chains=0;blockedRebursts=0;attackTicks.main=attackTicks.mini=0;pendingSlash.length=pendingBurst.length=0;bleeds.clear();}
+  function snapshot(){return {time,damageEvents,pulses,slashes,chains,pendingBurst:pendingBurst.length,pendingSlash:pendingSlash.length,bleeding:bleeds.size,attackTicks:{...attackTicks},limits:{MAX_CHAIN,MAX_BURST_TARGETS,MAX_SLASH_TARGETS}}}
+  return Object.freeze({electric,blade,step,reset,snapshot,burst:processBurst});
+ }
+ return Object.freeze({version:1,create,MAX_CHAIN});
+});
+
+/* Stage 60: attach 40/50/60 weapon execution kernels to a game host.
+   Sandbox-first. Does not interfere with V647 unless explicit host integration calls it.
+   Host must implement: enemies, damage, origin; optional spawn, visible, vfx, push. */
+(function(root,factory){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('./EVOLVE_DUAL_COMBAT_V1.js'),require('./EVOLVE_GUN_SKILLS_V1.js'),require('./EVOLVE_ARC_BLADE_SKILLS_V1.js'));
+ else root.EVOLVE_COMBAT_SUITE_V1=factory(root.EVOLVE_DUAL_COMBAT_V1,root.EVOLVE_GUN_SKILLS_V1,root.EVOLVE_ARC_BLADE_SKILLS_V1);
+})(typeof globalThis!=='undefined'?globalThis:this,function(Dual,Gun,ArcBlade){
+ 'use strict';
+ if(!Dual||!Gun||!ArcBlade)throw Error('Missing weapon combat module');
+ function create({equipped,host,random=Math.random,ultimateChance=0}={}){
+  let gun,arc;
+  const proxy={...host,emit:event=>event.type==='gun'?gun.fire(event):event.type==='electric'?arc.electric(event):arc.blade(event)};
+  const dual=Dual.create({equipped,host:proxy,random,ultimateChance});
+  gun=Gun.create({host:proxy,cards:dual.cards});arc=ArcBlade.create({host:proxy,cards:dual.cards,random});
+  function step(dt){const shots=dual.step(dt);const bullets=gun.step(dt),special=arc.step(dt);return {firedArms:shots.length,bullets,special};}
+  function resetCombats(){gun.reset();arc.reset();}
+  function read(){return {weapons:dual.read(),gun:gun.snapshot(),arc:arc.snapshot()}}
+  return Object.freeze({dual,gun,arc,step,resetCombats,read,cards:dual.cards});
+ }
+ return Object.freeze({version:1,create});
+});
+
+/* EVOLVE Stage-80: survival, pickup and ultimate-choice logic for an isolated combat run.
+   No implicit inventory/save writes. XP pickup requires actual collision event: NEVER a kill/explosion event.
+   The grade-card engine remains the single source for ranks/rarity, and ultimate may never appear. */
+(function(root,factory){
+ if(typeof module==='object'&&module.exports)module.exports=factory();
+ else root.EVOLVE_SURVIVAL_ULTIMATE_V1=factory();
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+ const round=n=>Math.round(n*1e6)/1e6;
+ function create({cards,player,callbacks={}}={}){
+  if(!cards||typeof cards.aggregate!=='function'||typeof cards.take!=='function')throw Error('grade cards required');
+  if(!player||typeof player!=='object')throw Error('player required');
+  let regenPending=0,healingTotal=0,regenTotal=0,pickupXP=0,evolutions=0;
+  let shieldHits=0,invulnerableSeconds=0,pendingShieldHits=0;
+  function isInvulnerable(){return invulnerableSeconds>0;}
+  function blockHit(){
+   if(isInvulnerable())return 'invulnerable';
+   if(!shieldHits)return null;
+   shieldHits--;
+   return 'shield';
+  }
+  const read=key=>clamp(Number(cards.aggregate('utility',key)?.value)||0,0,100);
+  function bonuses(){return {
+   magnetRadiusMultiplier:1+read('magnet'),
+   xpMultiplier:1+read('xp_bonus'),
+   maxHpMultiplier:1+read('max_hp'),
+   movementMultiplier:1+read('move'),
+   armorReduction:read('armor'),
+   dashCooldownMultiplier:1-read('dash'),
+   regenFractionPer10s:read('regen')
+  }}
+  // Pure derivative functions prevent compounding bonuses on the live player.
+  function derived(base){const b=bonuses();return {
+   maxHP:round(Math.max(1,base.maxHP||1)*b.maxHpMultiplier),
+   speed:round(Math.max(0,base.speed||0)*b.movementMultiplier),
+   pickupRadius:round(Math.max(0,base.pickupRadius||0)*b.magnetRadiusMultiplier),
+   dashCooldown:round(Math.max(.1,base.dashCooldown||1)*b.dashCooldownMultiplier),
+   armorReduction:b.armorReduction, xpMultiplier:b.xpMultiplier
+  }}
+  function heal(amount,kind){if(!Number.isFinite(amount)||amount<=0)return 0;
+   const max=Math.max(1,Number(player.maxHp)||1),hp=clamp(Number(player.hp)||0,0,max);
+   const actual=Math.max(0,Math.min(max-hp,amount));player.hp=hp+actual;
+   if(actual>0){healingTotal+=actual;if(kind==='regen')regenTotal+=actual;callbacks.onHeal?.({amount:actual,kind});}
+   return actual;
+  }
+  function takeCard(offerId,visibleOffers){
+   // Ensure only displayed offer IDs may be chosen; never fabricate an ultimate card.
+   if(!Array.isArray(visibleOffers)||!visibleOffers.some(x=>x.offerId===offerId))throw Error('Card not shown');
+   const shown=visibleOffers.find(x=>x.offerId===offerId);
+   const result=cards.take(offerId);
+   if(shown.category==='utility'&&shown.skill==='heal'){
+    const proportion=clamp(Number(shown.value?.amount)||0,0,1);
+    const restored=heal((Number(player.maxHp)||1)*proportion,'instant');
+    const duration=shown.value.invulnerableSeconds||0,hits=shown.value.shieldHits||0;
+    if(duration){
+     invulnerableSeconds=duration;
+     pendingShieldHits=hits;
+    }else if(hits)shieldHits=hits;
+    return {...result,restored,shieldHits: hits,invulnerableSeconds:duration};
+   }
+   if(shown.category==='ultimate'){
+    // Only after BOTH weapons are capped and the probabilistically shown card was selected.
+    if(!cards.growth.eligible())throw Error('Ultimate eligibility invalid');
+    evolutions++;
+    callbacks.onUltimate?.({equipped:cards.growth.getState().slots});
+   }
+   return result;
+  }
+  // This must only be called by the existing XP ACTUAL PICKUP path.
+  function onXPPickedUp(rawXP){
+   if(!(Number.isFinite(rawXP)&&rawXP>=0))throw Error('Invalid pickup XP');
+   const earned=rawXP*bonuses().xpMultiplier;pickupXP+=earned;
+   callbacks.onXP?.(earned);return earned;
+  }
+  function step(dt){
+   if(!(Number.isFinite(dt)&&dt>=0&&dt<=.25))throw Error('Invalid step');
+   if(isInvulnerable()){
+    invulnerableSeconds=Math.max(0,invulnerableSeconds-dt);
+    if(invulnerableSeconds<1e-9){
+     invulnerableSeconds=0;
+     shieldHits=Math.max(shieldHits,pendingShieldHits);
+     pendingShieldHits=0;
+    }
+   }
+   const rate=bonuses().regenFractionPer10s;
+   if(rate<=0){regenPending=0;return 0;}
+   regenPending+=dt*rate/10;
+   // Regeneration scales with CURRENT maximum HP, and pauses when paused by caller.
+   const health=regenPending*Math.max(1,Number(player.maxHp)||1);
+   regenPending=0;
+   return heal(health,'regen');
+  }
+  function resetCounters(){
+   regenPending=healingTotal=regenTotal=pickupXP=evolutions=0;
+   shieldHits=invulnerableSeconds=pendingShieldHits=0;
+  }
+  function snapshot(){return {bonuses:bonuses(),healingTotal:round(healingTotal),regenTotal:round(regenTotal),pickupXP:round(pickupXP),evolutions,shieldHits,invulnerableSeconds:round(invulnerableSeconds),pendingShieldHits,ultimateEligible:cards.growth.eligible(),ultimateTaken:cards.read().ultimateCardTaken}}
+  return Object.freeze({bonuses,derived,heal,takeCard,onXPPickedUp,step,resetCounters,snapshot,isInvulnerable,blockHit});
+ }
+ return Object.freeze({version:1,create});
+});
+
+/* Nine main+mini ultimate combat patterns. No texture creation, permanent
+ * saves, XP magnet, automatic activation or recursive explosion damage.
+ * Activation is possible only after a probabilistically offered ultimate card
+ * is explicitly selected in the run's card progression system. */
+(function(root,factory){
+ if(typeof module==='object'&&module.exports)module.exports=factory();
+ else root.EVOLVE_ULTIMATE_FORMS_V1=factory();
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ const FORMS=Object.freeze({
+  'gun|gun':{id:'barrage',name:'초고속 탄막',radius:126,maxTargets:6,damageRatio:.62,cooldown:.23,attack:'gun'},
+  'gun|electric':{id:'chargedRounds',name:'감전 탄환',radius:140,maxTargets:5,damageRatio:.49,cooldown:.25,attack:'electric'},
+  'gun|blade':{id:'guardBarrage',name:'전방 충격 탄막',radius:93,maxTargets:6,damageRatio:.53,cooldown:.24,attack:'blade'},
+  'electric|gun':{id:'arcArtillery',name:'전격 집중 포격',radius:133,maxTargets:5,damageRatio:.58,cooldown:.27,attack:'gun'},
+  'electric|electric':{id:'arcStorm',name:'초광역 전격 폭풍',radius:164,maxTargets:7,damageRatio:.54,cooldown:.32,attack:'electric'},
+  'electric|blade':{id:'arcSlash',name:'전격 참격',radius:112,maxTargets:6,damageRatio:.56,cooldown:.30,attack:'blade'},
+  'blade|gun':{id:'rangedSlash',name:'원거리 참격',radius:148,maxTargets:5,damageRatio:.53,cooldown:.29,attack:'gun'},
+  'blade|electric':{id:'thunderBlade',name:'번개 검기',radius:145,maxTargets:6,damageRatio:.58,cooldown:.27,attack:'electric'},
+  'blade|blade':{id:'hyperSlash',name:'초고속 연속 참격',radius:105,maxTargets:7,damageRatio:.65,cooldown:.20,attack:'blade'}
+ });
+ function create({getTime,enemies,damage,vfx}={}){
+  if(typeof getTime!=='function'||typeof enemies!=='function'||typeof damage!=='function')throw Error('Missing ultimate host');
+  let current=null,applied=0,procs=0,last=-Infinity;
+  function select(main,mini){
+   const chosen=FORMS[main+'|'+mini];
+   if(!chosen)throw Error('Invalid ultimate weapon pairing');
+   current=chosen;last=-Infinity;applied=0;procs=0;return chosen;
+  }
+  function onBaseHit(target,baseDamage,source){
+   if(!current||!target||!(baseDamage>0))return 0;
+   const now=getTime();if(now-last<current.cooldown)return 0;
+   last=now;procs++;
+   // One bounded radial attack per cooldown. Do NOT reenter the base-hit hook.
+   let count=0;
+   const radius2=current.radius*current.radius;
+   for(const e of enemies()){
+    if(count>=current.maxTargets)break;
+    if(!e||e===target||e.dead||!(e.hp>0)||e.arrivalInvuln)continue;
+    const dx=e.x-target.x,dy=e.y-target.y;
+    if(dx*dx+dy*dy>(current.radius+(e.r||0))**2)continue;
+    damage(e,baseDamage*current.damageRatio,{source:'ultimate_'+current.attack,ultimateId:current.id,recursive:false});
+    count++;applied++;
+   }
+   vfx?.({kind:'ultimatePulse',id:current.id,weapon:current.attack,x:target.x,y:target.y,radius:current.radius,targets:count});
+   return count;
+  }
+  function reset(){current=null;applied=0;procs=0;last=-Infinity}
+  function read(){return {active:!!current,form:current?.id||null,name:current?.name||null,procs,additionalHits:applied}}
+  return Object.freeze({select,onBaseHit,reset,read});
+ }
+ return Object.freeze({version:1,FORMS,create});
+});
+
 // Species retain independent identities while sharing a combat archetype.
 const NEW_MONSTER_SPECIES_V596=Object.freeze({
- ripper:{name:'리퍼',en:'RIPPER',combatType:'runner',unlock:4,hp:.9,speed:1.12,damage:1},
- mauler:{name:'파쇄자',en:'MAULER',combatType:'brute',unlock:7,hp:1.25,speed:.9,damage:1.15},
- bileback:{name:'독낭수',en:'BILEBACK',combatType:'spitter',unlock:9,hp:1.1,speed:1,damage:1.1}
+ ripper:{name:'리퍼',en:'RIPPER',combatType:'runner',unlock:6,hp:.9,speed:1.12,damage:1},
+ mauler:{name:'파쇄자',en:'MAULER',combatType:'brute',unlock:10,hp:1.25,speed:.9,damage:1.15},
+ bileback:{name:'독낭수',en:'BILEBACK',combatType:'spitter',unlock:15,hp:1.1,speed:1,damage:1.1}
 });
 function enemyCombatTypeV596(enemy){
  const type=typeof enemy==='string'?enemy:enemy?.type;
@@ -97,8 +2030,70 @@ function mixHex(a,b,t=.5){
   const A=parse(a),B=parse(b),q=clamp(t,0,1),h=A.map((v,i)=>Math.round(v+(B[i]-v)*q).toString(16).padStart(2,'0')).join('');return '#'+h;
 }
 const dist2=(a,b)=>{let x=a.x-b.x,y=a.y-b.y;return x*x+y*y};
-const RUN_END=385, ELITE1_TIME=48, ELITE2_TIME=108, ELITE3_TIME=174, ELITE4_TIME=232, FINAL_BOSS_TIME=300, MAX_MUTATION_LEVEL=5, AWAKENING_WINDOW=48;
-const STAGE_LEVEL_CAP_V521=Infinity;
+const STAGE_FIGHT_SECONDS=900, BOSS_WARNING_SECONDS=3;
+const STAGE_ELITE_TIMES=Object.freeze([450,750]), STAGE_MID_BOSS_TIME=600;
+// Scheduled major HP uses the same V752 time scaling at the original encounter time.
+const LEGACY_MAJOR_HP_TIMES=Object.freeze({elite1:420,mid:300,elite2:510,titan:603,special:600});
+const STAGE_ASSAULT_TIMES=Object.freeze([300,600,840]);
+const TITAN_ASSAULT_TIMES=Object.freeze([300,840]);
+const ORDINARY_ROSTER_INTERVAL=30;
+const ENEMY_UNLOCK_STAGE=Object.freeze({
+ crawler:1,runner:1,brute:2,spitter:4,warden:5,ripper:NEW_MONSTER_SPECIES_V596.ripper.unlock,
+ symbiote:8,mauler:NEW_MONSTER_SPECIES_V596.mauler.unlock,froststalker:11,embermaw:13,
+ bileback:NEW_MONSTER_SPECIES_V596.bileback.unlock
+});
+const CAMPAIGN_ENEMY_ROSTERS=[
+ ['crawler','runner'],
+ ['crawler','runner','brute'],
+ ['crawler','runner','brute'],
+ ['crawler','runner','spitter'],
+ ['crawler','brute','spitter','warden'],
+ ['crawler','runner','spitter','ripper'],
+ ['crawler','brute','spitter'],
+ ['crawler','warden','spitter','symbiote'],
+ ['crawler','runner','ripper','spitter','symbiote'],
+ ['crawler','brute','spitter','mauler'],
+ ['crawler','runner','spitter','froststalker'],
+ ['crawler','ripper','warden','spitter','froststalker'],
+ ['crawler','brute','spitter','embermaw'],
+ ['crawler','runner','mauler','spitter','embermaw'],
+ ['crawler','warden','bileback']
+].map(Object.freeze);
+const laterEnemyRosters=new Map();
+
+function unlockedEnemyTypes(stage){
+ return Object.keys(ENEMY_UNLOCK_STAGE).filter(type=>ENEMY_UNLOCK_STAGE[type]<=stage);
+}
+function stageEnemyRoster(stage){
+ if(stage<=CAMPAIGN_ENEMY_ROSTERS.length)return CAMPAIGN_ENEMY_ROSTERS[stage-1];
+ if(!laterEnemyRosters.has(stage)){
+  const lead=['crawler','runner','ripper'][(stage-16)%3];
+  const pool=unlockedEnemyTypes(stage).filter(type=>type!==lead&&type!=='spitter');
+  const index=(stage-16)%pool.length;
+  const types=[lead,pool[index],'spitter',pool[(index+3)%pool.length]];
+  if(!types.includes('crawler'))types[lead==='runner'?3:0]='crawler';
+  const opening=['crawler','runner'].filter(type=>types.includes(type));
+  laterEnemyRosters.set(stage,Object.freeze([...opening,...types.filter(type=>!opening.includes(type))]));
+ }
+ return laterEnemyRosters.get(stage);
+}
+function stageEnemyTypesAt(stage=meta.stage||1,seconds=t){
+ const s=Math.max(1,Math.trunc(Number(stage)||1));
+ const roster=stageEnemyRoster(s);
+ const opening=s>1&&roster[1]==='runner'?2:1;
+ const count=opening+Math.floor(Math.max(0,seconds)/ORDINARY_ROSTER_INTERVAL);
+ return count>=roster.length?roster:roster.slice(0,count);
+}
+const MAX_MUTATION_LEVEL=5, AWAKENING_WINDOW=48;
+const STAGE_LEVEL_CAP_V521=40;
+// Candidate curve from encounters, weighted kills, collection and XP-card scenarios.
+const STAGE_XP_REQUIREMENTS=Object.freeze([
+ 5.50, 6.45, 7.25, 8.50, 10.34, 11.25, 12.03, 12.84,
+ 13.86, 15.29, 17.15, 19.42, 21.46, 21.54, 21.62, 21.7,
+ 21.78, 21.86, 21.94, 24.42, 33.43, 39.06, 39.14, 41.84,
+ 44.1, 45.33, 49.53, 56.69, 62.85, 68.47, 79.13, 94.83,
+ 112.54, 128.83, 143.82, 157.3, 168.93, 178.71, 185.68
+]);
 let running=false, paused=false, choosing=false, ended=false, t=0, last=0, spawnAcc=0, nextBoss=false, nextElite=false, nextElite2=false, nextElite3=false,nextElite4=false,bossWarningShown=false,bossArrivalPlan=null,bossArrivalCue=null,majorArrivalCue=null,bossArena=null,frameEMA=16.7,perfMode=0,perfHold=0,simFrame=0,pickupSoundTick=0,killFxFrame=-1,killFxCount=0;
 let stageFlowV526={midSpawned:false,closing:false,result:null,retreat:null,wallTouch:false,warningActive:false,spawnTime:null};
 let bossWarningNodeV526=null,fenceStripCacheV526=null;
@@ -109,6 +2104,8 @@ let purges=[],purge1=false,purge2=false;
 let encounterTimer=0,rewardChoosing=false,bossRewardsTaken=0,anomalyTriggered=false,rareMutation='',originAscension='',pendingEvoKind=null,selectedBlueprint='wild',blueprintCompleted=false,blueprintBankBonus=0;
 let evoForm={arm:null,mouth:null,tail:null,wing:null,leg:null,core:null,speed:null};
 let sector=0,extractionMode=false,breachGate=null;
+// GAMEPLAY01 V657: display-only deferred sector notice; combat timing remains unchanged.
+let gp01QueuedSectorNotice=null;
 let threatMods={speed:1,hp:1,damage:1,acidExtra:0},threatNames=[],usedThreats=[];
 let routeMods={enemySpeed:1,enemyHp:1,enemyDmg:1,playerDmg:1,dna:1,xp:1,pickup:0,eliteHp:1};
 let biomeHazards=[],biomeHazardCd=999,stageScale=1;
@@ -117,10 +2114,10 @@ let worldSites=[],worldSiteSerial=0,worldSiteHintCd=0;
 let organSlots={predator:null,survival:null},organEquipCount=0;
 let xpAbsorbGhostsV643=[];
  let enemies=[], bullets=[], eBullets=[], drops=[], particles=[], damageTexts=[], telegraphs=[], floorDecor=[], floorMarks=[], deathEchoes=[],runDamage={arm:0,acid:0,shell:0,tail:0,wing:0,leg:0,core:0};
-let runDamageDetailR19={gun:0,blade:0,electric:0,tail:0,acid:0,shell:0,wing:0,leg:0,core:0,other:0};
+let runDamageDetailR19={gun:0,blade:0,electric:0,electricArm1:0,electricArm2:0,redPulse:0,tail:0,acid:0,shell:0,wing:0,leg:0,core:0};
 let stageClearedR19=0;
 let keys={}, joy={active:false,id:null,x:0,y:0,cx:0,cy:0,dx:0,dy:0,startX:0,startY:0,moved:false,focusCandidate:null}, kills=0, dnaTotal=0;
-let directorLock=0,directorRelief=0,enemyTypeHistory=[],skillBankBonus=0;
+let directorLock=0,directorRelief=0,skillBankBonus=0;
 let dashReady=0, activeReady=0, activeDuration=0, activeMaxCd=15, predation=0, frenzy=0, killChain=0, maxChain=0, chainTimer=0,flowMilestone=0, evasionCharge=0,riposteTime=0,perfectDodges=0,hitStop=0,impactPulse=0,focusEnemy=null,focusHintTimer=0,tacticalWave=null,tacticalWaveIndex=0,tacticalWaveSerial=0,waveClears=0,rapidWaveClears=0,waveBreather=0,organHudTimer=0,proteostasisUsed=false, selectedStartWeapon='arm',objectiveBankBonus=0,nemesisSpawned=false,nemesisKilledThisRun=false,cameraShake=0,cameraKickX=0,cameraKickY=0,bossDeathFx=null,evolutionPulse=null,cinematicFreeze=0,lastHudPaint=0,waveHudKey='',coachStep=0,coachLevelSeen=false;
 const state={arm:0,shell:0,mouth:0,tail:0,wing:0,leg:0,core:1,speed:0};
 const genes={reactor:0,virulent:0,predator:0,bastion:0,phase:0,hydra:0,core:0,haste:0};
@@ -505,7 +2502,7 @@ function spawnNemesis(){
   nemesisSpawned=true;
   const n=meta.nemesis,power=Math.max(1,n.power||1);
   let type=['runner','spitter'].includes(n.sourceType)?n.sourceType:'brute';
-  let e=spawnEnemy(type);
+  let e=spawnEnemy(type,false,null,true);
   e.elite=true;e.nemesis=true;e.eliteName='NEMESIS · '+n.name;e.elitePatternCd=1.15;
   e.hp=Math.max(e.hp*(2.4+.38*power),560*stageScale*(1+.18*power));e.maxHp=e.hp;
   e.dmg*=1.10+.07*power;e.spd*=1.05+.02*power;e.xp=160+power*30;e.r+=2+power*.4;
@@ -626,8 +2623,11 @@ async function prepareEnemyV518(im,key){
  im._frozenMipsV518=true;
  actorMipCacheV424.set(im,per);return true;
 }
+ASSET_SRC['enemy/brute']='assets/6bad0efa8dd65de3b75264d4c6c2fe8ee8dd646b158fec449ccf39e1284e9e4d.png';
+ENEMY_BOUNDS_V411['enemy/brute']=[0,0,274,250];
+delete ASSET_OPT_V518['enemy/brute'];
 const ASSET_READY=Promise.all(Object.entries(ASSET_SRC).map(([key,src])=>new Promise((resolve,reject)=>{
- const im=new Image();im._spriteCrop=ENEMY_BOUNDS_V411[key]||null;im._actor=/^(enemy|enemy_legacy|boss|player_static|mutation_parts)\//.test(key);ART[key]=im;
+ const im=new Image();im._spriteCrop=ENEMY_BOUNDS_V411[key]||null;im._actor=/^(enemy|enemy_legacy|boss|player_static|mutation_parts)\//.test(key);ART[key]=im;if(key==='enemy/brute')im._basicRenderScaleV698=1.062;
  im.onload=async()=>{im.onload=null;try{if(!await prepareEnemyV518(im,key)&&(key==='enemy/crawler'||key==='enemy/warden'))im._approvedSurfaceV516=prepareApprovedEnemySurfaceV516(im);resolve()}catch(err){reject(err)}};
  im.onerror=()=>reject(new Error('Unable to decode '+key));im.src=src;
 })));
@@ -686,13 +2686,14 @@ function packXPV415(x,y,total,life=26,spread=14){
   const cx=clamp(x,12+radius,WORLD_W-12-radius),cy=clamp(y,12+radius,WORLD_H-12-radius);
   for(let i=0;i<units.length;i++){
     const unit=units[i],a=i*2.3999632297+phase,r=spacing*Math.sqrt(i);
-    const d={x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r,r:4,xp:unit,xpUnit:unit,life};resolveTerrainBody(d,4);drops.push(d);
+    const d={x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r,r:4,xp:unit,xpUnit:unit,life};resolveTerrainBody(d,4);drops.push(d);if(GP04_QA_ENABLED_V661)gp04XPRecordV661('spawned',d.xp);
   }
 }
 function spawnXPV415(x,y,value,life=26,spread=14){
   if(stageLevelLimitedV521()||!Number.isFinite(value)||value<=0)return;
   const exact=value+xpDropFractionV415,whole=Math.floor(exact+1e-9);
   xpDropFractionV415=Math.max(0,exact-whole);
+  if(!whole)return;
   packXPV415(x,y,whole,life,spread);
 }
 // V448 visual-only pickup display: stays in view for comparison without affecting level/XP.
@@ -1127,20 +3128,49 @@ function installRenderedUI(){
 
 $('poster').style.background='radial-gradient(circle at 50% 20%, #2a0e10 0%, #12090b 35%, #050608 100%)';
 function drawCover(img){const iw=img.width,ih=img.height;if(!iw||!ih)return;const s=Math.max(W/iw,H/ih),dw=iw*s,dh=ih*s;ctx.drawImage(img,(W-dw)/2,(H-dh)/2,dw,dh)}
+// Apply the equipped core’s catalogued profile at the start of a run.
+const CORE_BASE_RUNTIME_V677=(()=>{
+ const data={"schema":1,"status":"connected","baseline":"basic_red","meaning":{"attack":"공격력 기준 지수: 100이 기존 기본","attackSpeed":"공격 속도 기준 지수: 100이 기존 기본","range":"화면 안 최대 사거리 대비 백분율; 100을 넘지 않음","health":"메타 성장 적용 전 최대 체력","defense":"메타 성장 적용 전 방어율 백분율","moveSpeed":"메타 성장 적용 전 이동속도"},"axes":[{"key":"attack","label":"공격력","min":80,"max":120,"unit":""},{"key":"attackSpeed","label":"공격속도","min":80,"max":120,"unit":""},{"key":"range","label":"사거리","min":75,"max":100,"unit":"%"},{"key":"health","label":"체력","min":80,"max":140,"unit":""},{"key":"defense","label":"방어력","min":0,"max":10,"unit":"%"},{"key":"moveSpeed","label":"이동속도","min":110,"max":150,"unit":""}],"cores":[{"id":"basic_red","values":[100,70,60,112,0,105]},{"id":"basic_purple","values":[96,104,96,124,2,128]},{"id":"basic_blue","values":[96,110,100,104,0,134]},{"id":"basic_green","values":[104,96,94,112,1,128]},{"id":"basic_bone","values":[94,92,90,128,7,122]},{"id":"basic_dark","values":[110,104,90,100,0,138]},{"id":"premium_gold","values":[100,98,96,124,3,128]},{"id":"premium_abyss","values":[106,106,94,104,1,134]},{"id":"premium_pearl","values":[96,100,98,122,5,126]},{"id":"premium_emerald","values":[104,98,96,110,2,128]},{"id":"premium_lava","values":[110,96,90,118,3,124]},{"id":"premium_rainbow","values":[102,102,96,114,2,132]}]};
+ const profiles=Object.create(null);
+ for(const core of data.cores){
+  const profile={};data.axes.forEach((axis,i)=>{profile[axis.key]=core.values[i];});
+  profiles[core.id]=Object.freeze(profile);
+ }
+ let selected=data.baseline,active=profiles[selected];
+ function beginRun(){
+  let id=data.baseline;
+  try{
+   const inventory=window.__EVOLVE_CORE_INVENTORY_V677__,snapshot=inventory?.snapshot?.(),candidate=snapshot?.equipped;
+   if(candidate===data.baseline)id=candidate;
+   else if(Object.prototype.hasOwnProperty.call(profiles,candidate)&&snapshot?.owned?.[candidate]===true)id=candidate;
+  }catch(_error){id=data.baseline;}
+  selected=id;active=profiles[id];return active;
+ }
+ function current(){return active;}
+ function inspect(){return {selected,stats:{...active}};}
+ // The active dual-weapon suite already has distinct reach/timing for each slot.
+ function weaponProfile(){return selected===data.baseline?active:null;}
+ return Object.freeze({beginRun,current,inspect,weaponProfile});
+})();
+
 function reset(){
+  if(typeof gp14RewardRunEpoch==='number')gp14RewardRunEpoch++;
   VENOM_V537.clear();
   enemyAppearanceCountV516.crawler=enemyAppearanceCountV516.warden=0;
   xpDropFractionV415=0;
+  cameraBirthRoutes.clear();
+  cameraBirthNextSide=0;
+  if(GP04_QA_ENABLED_V661)gp04XPResetLedgerV661();
   running=true;paused=false;choosing=false;ended=false;app.classList.add('combat');resize();configureWorld();
   // Start non-idle motion preparation after the opening fight has settled.
   // Duplicate runs cannot schedule duplicate loads (state is single-flight).
-  setTimeout(()=>{if(running&&!ended)warmBioMotionV510();},12000);bankedThisRun=false;pendingBankGain=0;xpAbsorbGhostsV643.length=0;t=0;last=performance.now();spawnAcc=0;frameEMA=16.7;perfMode=0;perfHold=0;nextBoss=false;nextElite=false;nextElite2=false;nextElite3=false;nextElite4=false;bossWarningShown=false;bossArrivalPlan=null;bossArrivalCue=null;majorArrivalCue=null;bossArena=null;phase1=phase2=phase3=phase4=false;rerolls=2+(meta.reroll||0);levelChoiceRoll=0;rerollBias='build';levelLastOffer=[];utilityTakeCount={armor:0,magnet:0,repair:0};rift=null;rift1=rift2=rift3=false;riftSuccess=riftFail=0;purges=[];purge1=purge2=false;encounterTimer=0;rewardChoosing=false;bossRewardsTaken=0;anomalyTriggered=false;rareMutation='';originAscension='';pendingEvoKind=null;blueprintCompleted=false;blueprintBankBonus=0;evoForm={arm:null,mouth:null,tail:null,wing:null,leg:null,core:null,speed:null};sector=0;extractionMode=false;breachGate=null;threatMods={speed:1,hp:1,damage:1,acidExtra:0};threatNames=[];usedThreats=[];routeMods={enemySpeed:1,enemyHp:1,enemyDmg:1,playerDmg:1,dna:1,xp:1,pickup:0,eliteHp:1};if(meta.route==='cryo'){let ml=meta.cryoMastery||0;routeMods={enemySpeed:.88,enemyHp:1.04,enemyDmg:1,playerDmg:1,dna:1,xp:1,pickup:8,eliteHp:1.15,cryoResist:ml*.08};}else if(meta.route==='gene'){let ml=meta.geneMastery||0;routeMods={enemySpeed:1,enemyHp:1.10,enemyDmg:1,playerDmg:1,dna:1.18*(1+ml*.04),xp:1.12*(1+ml*.03),pickup:12,eliteHp:1.04};}else if(meta.route==='inferno'){let ml=meta.infernoMastery||0;routeMods={enemySpeed:1.09,enemyHp:1.04,enemyDmg:1.10,playerDmg:1.12*(1+ml*.03),dna:1.12,xp:1,pickup:0,eliteHp:1.08,heatResist:ml*.03};}stageScale=stageThreatScale(meta.stage);biomeHazards=[];biomeHazardCd=meta.route==='cryo'?9.5:meta.route==='gene'?12.5:meta.route==='inferno'?6.5:999;terrainNodes=[];relicDrops=[];runRelics=[];worldSites=[];worldSiteSerial=0;worldSiteHintCd=0;currentWorldZoneId='facility';worldZoneVisitCooldown=0;milestoneBonus=0;stageRewardText='';organSlots={predator:null,survival:null};organEquipCount=0;$('threatBadge').style.display='none';$('relicBadge').style.display='none';$('organHud').style.display='none';kills=0;dnaTotal=0;hordeTempo=1;hordeSampleTimer=2.5;hordeKillsPrev=0;hordeKps=0;lootSweep=0;bossDangerFocus=false;evolutionSurge=0;evoPity={arm:0,mouth:0,tail:0,wing:0,leg:0};evoVisualTick=0;runTelemetry={stage:meta.stage||1,startWeapon:selectedStartWeapon||'arm',evoTimes:{},evo2Time:null,evo3Time:null,bossSeen:false,bossKillTime:null,won:false,kills:0,level:1,pairProcs:{},bossPatterns:{},explore:{chest:0,regen:0,hotspot:0,rift:0,zoneEvent:0,zoneEventRepeats:0,zoneEventByZone:{facility:0,cultivation:0,disposal:0,titan:0},zoneEventTiers:{standard:0,hazard:0,anomaly:0},zones:{facility:1,cultivation:0,disposal:0,titan:0}}};currentWorldZoneId='facility';worldZoneVisitCooldown=0;directorLock=0;directorRelief=0;enemyTypeHistory=[];skillBankBonus=0;dashReady=0;activeReady=0;activeDuration=0;activeMaxCd=15;predation=0;frenzy=0;killChain=0;maxChain=0;chainTimer=0;flowMilestone=0;evasionCharge=0;riposteTime=0;perfectDodges=0;proteostasisUsed=false;focusEnemy=null;focusHintTimer=3.8;tacticalWave=null;tacticalWaveIndex=0;tacticalWaveSerial=0;waveClears=0;rapidWaveClears=0;waveBreather=0;organHudTimer=0;waveHudKey='';lastHudPaint=0;coachStep=0;coachLevelSeen=false;objectiveBankBonus=0;nemesisSpawned=false;nemesisKilledThisRun=false;predation=0;cameraShake=0;cameraKickX=0;cameraKickY=0;bossDeathFx=null;evolutionPulse=null;cinematicFreeze=0;hitStop=0;impactPulse=0;$('phaseBadge').textContent='STAGE '+meta.stage+' · '+(campaignMilestone(meta.stage)?campaignMilestone(meta.stage)+' · ':'')+'SECTOR 1 · CELL AWAKENING';$('objectiveBadge').style.display='none';$('waveBadge').style.display='none';$('waveBadge').classList.remove('clear');$('flowBadge').style.display='none';$('flowBadge').className='';$('focusHint').textContent=(meta.clears||0)===0&&meta.stage===1?(coarsePointer?'MOVE · TOUCH ANYWHERE & DRAG':'MOVE · WASD / ARROW KEYS'):'TAP ENEMY · FOCUS';$('focusHint').style.display='block';$('focusHint').classList.toggle('coachStrong',(meta.clears||0)===0&&meta.stage===1);refreshFeedbackControls();$('rerollBtn').textContent='REROLL ×'+rerolls;$('rerollBtn').disabled=false;$('runfill').style.width='0%';
-  enemies=[];bullets=[];eBullets=[];drops=[];particles=[];damageTexts=[];telegraphs=[];deathEchoes=[];runDamage={arm:0,acid:0,shell:0,tail:0,wing:0,leg:0,core:0};runDamageDetailR19={gun:0,blade:0,electric:0,tail:0,acid:0,shell:0,wing:0,leg:0,core:0,other:0};$('endOverlay').classList.remove('r19Clear');updatePriorityHUD._key='';updatePriorityHUD._next=0;renderNemesisStatus._key='';
+  setTimeout(()=>{if(running&&!ended&&stageSpecV526().boss)warmBioMotionV510();},12000);// V755: BIO poses stream only in titan stages (others load on spawn)bankedThisRun=false;pendingBankGain=0;xpAbsorbGhostsV643.length=0;t=0;last=performance.now();spawnAcc=0;frameEMA=16.7;perfMode=0;perfHold=0;nextBoss=false;nextElite=false;nextElite2=false;nextElite3=false;nextElite4=false;bossWarningShown=false;bossArrivalPlan=null;bossArrivalCue=null;majorArrivalCue=null;bossArena=null;phase1=phase2=phase3=phase4=false;rerolls=2+(meta.reroll||0);levelChoiceRoll=0;rerollBias='build';levelLastOffer=[];utilityTakeCount={armor:0,magnet:0,repair:0};rift=null;rift1=rift2=rift3=false;riftSuccess=riftFail=0;purges=[];purge1=purge2=false;encounterTimer=0;rewardChoosing=false;bossRewardsTaken=0;anomalyTriggered=false;rareMutation='';originAscension='';pendingEvoKind=null;blueprintCompleted=false;blueprintBankBonus=0;evoForm={arm:null,mouth:null,tail:null,wing:null,leg:null,core:null,speed:null};sector=0;gp01QueuedSectorNotice=null;extractionMode=false;breachGate=null;threatMods={speed:1,hp:1,damage:1,acidExtra:0};threatNames=[];usedThreats=[];routeMods={enemySpeed:1,enemyHp:1,enemyDmg:1,playerDmg:1,dna:1,xp:1,pickup:0,eliteHp:1};if(meta.route==='cryo'){let ml=meta.cryoMastery||0;routeMods={enemySpeed:.88,enemyHp:1.04,enemyDmg:1,playerDmg:1,dna:1,xp:1,pickup:8,eliteHp:1.15,cryoResist:ml*.08};}else if(meta.route==='gene'){let ml=meta.geneMastery||0;routeMods={enemySpeed:1,enemyHp:1.10,enemyDmg:1,playerDmg:1,dna:1.18*(1+ml*.04),xp:1.12*(1+ml*.03),pickup:12,eliteHp:1.04};}else if(meta.route==='inferno'){let ml=meta.infernoMastery||0;routeMods={enemySpeed:1.09,enemyHp:1.04,enemyDmg:1.10,playerDmg:1.12*(1+ml*.03),dna:1.12,xp:1,pickup:0,eliteHp:1.08,heatResist:ml*.03};}stageScale=stageThreatScale(meta.stage);biomeHazards=[];biomeHazardCd=meta.route==='cryo'?9.5:meta.route==='gene'?12.5:meta.route==='inferno'?6.5:999;terrainNodes=[];relicDrops=[];runRelics=[];worldSites=[];worldSiteSerial=0;worldSiteHintCd=0;currentWorldZoneId='facility';worldZoneVisitCooldown=0;milestoneBonus=0;stageRewardText='';organSlots={predator:null,survival:null};organEquipCount=0;$('threatBadge').style.display='none';$('relicBadge').style.display='none';$('organHud').style.display='none';kills=0;dnaTotal=0;hordeTempo=1;gp01OrdinaryBeatCountsV658.fill(0);hordeSampleTimer=2.5;hordeKillsPrev=0;hordeKps=0;lootSweep=0;bossDangerFocus=false;evolutionSurge=0;evoPity={arm:0,mouth:0,tail:0,wing:0,leg:0};evoVisualTick=0;runTelemetry={stage:meta.stage||1,startWeapon:selectedStartWeapon||'arm',evoTimes:{},evo2Time:null,evo3Time:null,bossSeen:false,bossKillTime:null,won:false,kills:0,level:1,pairProcs:{},bossPatterns:{},explore:{chest:0,regen:0,hotspot:0,rift:0,zoneEvent:0,zoneEventRepeats:0,zoneEventByZone:{facility:0,cultivation:0,disposal:0,titan:0},zoneEventTiers:{standard:0,hazard:0,anomaly:0},zones:{facility:1,cultivation:0,disposal:0,titan:0}}};currentWorldZoneId='facility';worldZoneVisitCooldown=0;directorLock=0;directorRelief=0;skillBankBonus=0;dashReady=0;activeReady=0;activeDuration=0;activeMaxCd=15;predation=0;frenzy=0;killChain=0;maxChain=0;chainTimer=0;flowMilestone=0;evasionCharge=0;riposteTime=0;perfectDodges=0;proteostasisUsed=false;focusEnemy=null;focusHintTimer=3.8;tacticalWave=null;tacticalWaveIndex=0;tacticalWaveSerial=0;waveClears=0;rapidWaveClears=0;waveBreather=0;organHudTimer=0;waveHudKey='';lastHudPaint=0;coachStep=0;coachLevelSeen=false;objectiveBankBonus=0;nemesisSpawned=false;nemesisKilledThisRun=false;predation=0;cameraShake=0;cameraKickX=0;cameraKickY=0;bossDeathFx=null;evolutionPulse=null;cinematicFreeze=0;hitStop=0;impactPulse=0;$('phaseBadge').textContent='STAGE '+meta.stage+' · '+(campaignMilestone(meta.stage)?campaignMilestone(meta.stage)+' · ':'')+'SECTOR 1 · CELL AWAKENING';$('objectiveBadge').style.display='none';$('waveBadge').style.display='none';$('waveBadge').classList.remove('clear');$('flowBadge').style.display='none';$('flowBadge').className='';$('focusHint').textContent=(meta.clears||0)===0&&meta.stage===1?(coarsePointer?'MOVE · TOUCH ANYWHERE & DRAG':'MOVE · WASD / ARROW KEYS'):'TAP ENEMY · FOCUS';$('focusHint').style.display='block';$('focusHint').classList.toggle('coachStrong',(meta.clears||0)===0&&meta.stage===1);refreshFeedbackControls();$('rerollBtn').textContent='REROLL ×'+rerolls;$('rerollBtn').disabled=false;$('runfill').style.width='0%';
+  enemies=[];bullets=[];eBullets=[];drops=[];particles=[];damageTexts=[];telegraphs=[];deathEchoes=[];runDamage={arm:0,acid:0,shell:0,tail:0,wing:0,leg:0,core:0};runDamageDetailR19={gun:0,blade:0,electric:0,electricArm1:0,electricArm2:0,redPulse:0,tail:0,acid:0,shell:0,wing:0,leg:0,core:0};$('endOverlay').classList.remove('r19Clear');updatePriorityHUD._key='';updatePriorityHUD._next=0;renderNemesisStatus._key='';
   Object.assign(state,{arm:0,mouth:0,tail:0,wing:0,leg:0,core:1,speed:0});Object.assign(genes,{reactor:0,virulent:0,predator:0,bastion:0,phase:0,hydra:0,core:0,haste:0});Object.assign(evoState,{arm:false,mouth:false,tail:false,wing:false,leg:false,core:false,speed:false});Object.assign(synergy,{artillery:false,toxicCyclone:false,overdrive:false});Object.assign(fusion,{sunLance:false,broodstorm:false,plagueVortex:false,redReaper:false,voidCarapace:false});$('evoBadge').style.display='none';$('evoBadge').textContent='';$('fusionBadge').style.display='none';$('fusionBadge').textContent='';$('blueprintBadge').style.display='none';$('blueprintBadge').textContent='';
-  let baseHp=Math.round(112*(1+meta.hp*.05)+(meta.stageVitality||0));Object.assign(player,{x:WORLD_W/2,y:WORLD_H/2,r:10,hp:baseHp,maxHp:baseHp,level:1,xp:0,xpNeed:xpNeedForLevel(1),speed:132*(1+(meta.speed||0)*.03),inv:0,shoot:.52,acid:1.1,tailCd:1.2,wingCd:.8,legCd:1.4,baseCd:.84,pickup:36+meta.pickup*10+routeMods.pickup,regen:0,look:0,armor:Math.min(.42,(meta.armor||0)*.03+(meta.route==='cryo'?(meta.cryoMastery||0)*.02:0)),dmgMul:(1+meta.dmg*.04)*(1+(meta.apexGenes||0)*.03)*routeMods.playerDmg,corePulse:1.35,envSlow:0,animTime:0,moveBlend:0,armKick:0,acidKick:0,tailKick:0,hurtKick:0,dashKick:0,hurtAng:0,dashAng:0});xpDropFractionV415=0;applyOrigin();Object.assign(state,{arm:1,shell:0,mouth:0,tail:0,wing:0,leg:0});discover('mutation:'+selectedStartWeapon);applyMemoryTrait();player.zoneSetKills=0;player.disposalSetCd=0;player.titanSetKills=0;player.facilitySetCharge=0;/* Official game: no visual-only XP test samples or demo XP progress. */
+  const coreBaseV677=CORE_BASE_RUNTIME_V677.beginRun();let baseHp=Math.round(coreBaseV677.health*(1+meta.hp*.05)+(meta.stageVitality||0));Object.assign(player,{x:WORLD_W/2,y:WORLD_H/2,r:10,hp:baseHp,maxHp:baseHp,level:1,xp:0,xpNeed:xpNeedForLevel(1),speed:coreBaseV677.moveSpeed*(1+(meta.speed||0)*.03),inv:0,shoot:.52,acid:1.1,tailCd:1.2,wingCd:.8,legCd:1.4,baseCd:.84,pickup:36+meta.pickup*10+routeMods.pickup,regen:0,look:0,armor:Math.min(.42,coreBaseV677.defense/100+(meta.armor||0)*.03+(meta.route==='cryo'?(meta.cryoMastery||0)*.02:0)),dmgMul:(coreBaseV677.attack/100)*(1+meta.dmg*.04)*(1+(meta.apexGenes||0)*.03)*routeMods.playerDmg,corePulse:1.35,envSlow:0,animTime:0,moveBlend:0,armKick:0,acidKick:0,tailKick:0,hurtKick:0,dashKick:0,hurtAng:0,dashAng:0});xpDropFractionV415=0;applyOrigin();Object.assign(state,{arm:1,shell:0,mouth:0,tail:0,wing:0,leg:0});discover('mutation:'+selectedStartWeapon);applyMemoryTrait();player.zoneSetKills=0;player.disposalSetCd=0;player.titanSetKills=0;player.facilitySetCharge=0;/* Official game: no visual-only XP test samples or demo XP progress. */
   $('poster').style.display='none';$('v100Milestone').textContent='';$('v100Milestone').style.display='none';$('bossIntro').classList.remove('show');$('bossIntro').style.display='none';$('evolutionCine').classList.remove('show');$('evolutionCine').style.display='none';$('waveIntro').classList.remove('show');$('waveIntro').style.display='none';$('endOverlay').style.display='none';$('routeOverlay').style.display='none';$('blueprintOverlay').style.display='none';$('memoryOverlay').style.display='none';$('codexOverlay').style.display='none';$('settingsOverlay').style.display='none';$('pauseOverlay').style.display='none';$('levelOverlay').style.display='none';$('masteryOverlay').style.display='none';$('rewardOverlay').style.display='none';$('hud').style.display='block';$('parts').style.display='flex';updateOrganHud();$('pauseBtn').style.display='block';
   updateControlVisibility();
-  buildTerrain();buildWorldSites();if(!TEST_MANUAL_MODE_V458){for(let i=0;i<3;i++){let e=spawnEnemy(i<2?'crawler':'runner');e.spawnFx=.32;}}spawnAcc=0;updateHUD(true);requestAnimationFrame(loop);
+  buildTerrain();buildWorldSites();if(!TEST_MANUAL_MODE_V458)spawnOrdinaryOnSchedule(0,true);updateHUD(true);requestAnimationFrame(loop);
 }
 
 function updatePredationHUD(){
@@ -1166,7 +3196,7 @@ function gainPredation(v){
   predation=Math.min(100,predation+v);
   if(predation>=100)triggerPredation();
 }
-function updatePriorityHUD(){const el=$('priorityBadge');if(!el)return;const now=performance.now();if(now<(updatePriorityHUD._next||0))return;updatePriorityHUD._next=now+180;let shield=0,heal=0,ranged=0,slow=0;for(const e of enemies){if(e.dead||e.finalBoss||e.elite)continue;if(e.type==='warden')shield++;else if(e.type==='symbiote')heal++;else if(enemyCombatTypeV596(e.type)==='spitter')ranged++;else if(e.type==='froststalker')slow++;}const parts=[];if(shield)parts.push('SHIELD '+shield);if(heal)parts.push('HEAL '+heal);if(slow)parts.push('SLOW '+slow);if(ranged>=3)parts.push('RANGED '+ranged);const key=parts.join('|');if(updatePriorityHUD._key===key)return;updatePriorityHUD._key=key;if(!parts.length){el.style.display='none';return}el.style.display='block';el.innerHTML='<b>PRIORITY THREATS</b><br>'+parts.join(' · ');}
+function updatePriorityHUD(){const el=$('priorityBadge');if(!el)return;const now=performance.now();if(now<(updatePriorityHUD._next||0))return;updatePriorityHUD._next=now+180;let shield=0,heal=0,ranged=0,slow=0;for(const e of enemies){if(e.dead||e.finalBoss||e.elite)continue;if(e.type==='warden'){if(!ordinaryBasicSelectedV698(e))shield++;}else if(e.type==='symbiote'){if(!ordinaryBasicSelectedV698(e))heal++;}else if(enemyCombatTypeV596(e.type)==='spitter')ranged++;else if(e.type==='froststalker')slow++;}const parts=[];if(shield)parts.push('SHIELD '+shield);if(heal)parts.push('HEAL '+heal);if(slow)parts.push('SLOW '+slow);if(ranged>=3)parts.push('RANGED '+ranged);const key=parts.join('|');if(updatePriorityHUD._key===key)return;updatePriorityHUD._key=key;if(!parts.length){el.style.display='none';return}el.style.display='block';el.innerHTML='<b>PRIORITY THREATS</b><br>'+parts.join(' · ');}
 function updateFlowHUD(){
   const el=$('flowBadge');if(!el)return;
   if(killChain<5||chainTimer<=0||ended){el.style.display='none';el.className='';return}
@@ -1182,7 +3212,7 @@ function rewardFlowMilestone(){
 function updateHUD(force=false){const now=performance.now(),hudIntervalMs=perfMode>=2?100:perfMode===1?75:50;if(!force&&now-lastHudPaint<hudIntervalMs)return;lastHudPaint=now;syncEncounterHUDV411();syncArtHUDV417();
   $('lvl').textContent=String(player.level);$('killCount').textContent=kills.toLocaleString();$('xpbar').setAttribute('aria-valuenow',String(Math.round(stageXPProgressV521()*100)));$('xpbar').setAttribute('aria-label',stageLevelLimitedV521()?'Stage maximum level '+STAGE_LEVEL_CAP_V521:'Experience to next level');$('xpLabel').textContent=stageLevelLimitedV521()?'MAX':'EXP';
   $('dna').textContent=dnaTotal;$('timer').textContent=fmt(t);$('xpfill').style.width=(stageXPProgressV521()*100)+'%';$('runfill').style.width=(Math.min(1,t/stageSpecV526().duration)*100)+'%';
-  updateRenderedDock();$('armLv').textContent=evoState.arm?'EVO':starString(state.arm);$('mouthLv').textContent=evoState.mouth?'EVO':starString(state.mouth);$('tailLv').textContent=evoState.tail?'EVO':starString(state.tail);$('shellLv').textContent=starString(state.shell||0);
+  updateRenderedDock();$('armLv').textContent=window.__EVOLVE_VISIBLE_MAIN_ARM_LEVEL_V656__?'Lv.'+window.__EVOLVE_VISIBLE_MAIN_ARM_LEVEL_V656__()+'/7':(evoState.arm?'EVO':starString(state.arm));$('mouthLv').textContent=evoState.mouth?'EVO':starString(state.mouth);$('tailLv').textContent=evoState.tail?'EVO':starString(state.tail);$('shellLv').textContent=starString(state.shell||0);
   const dominant=dominantMutationKind(),hasBuild=state.arm+state.mouth+state.tail+state.wing+state.leg>0;for(const el of document.querySelectorAll('#parts .part')){let k=el.dataset.kind,v=state[k]??0;el.classList.toggle('maxed',v>=MAX_MUTATION_LEVEL);el.classList.toggle('mastered',!!evoState[k]);el.classList.toggle('dominant',hasBuild&&k===dominant);el.classList.toggle('signature',!!evoState[k]);}updateAbilityUI();updatePredationHUD();updateFlowHUD();updateBlueprintBadge();updateEvasionHUD();updatePriorityHUD();renderNemesisStatus();const bossFocus=finalBossAlive();app.classList.toggle('bossEncounter',!!bossFocus);if(bossFocus){$('priorityBadge').style.display='none';$('blueprintBadge').style.display='none';$('threatBadge').style.opacity='.42'}else $('threatBadge').style.opacity='1';const crit=$('criticalVignette'),hpq=player.maxHp?player.hp/player.maxHp:1;crit.style.opacity=hpq<.32?String(clamp((.32-hpq)*2.6,.10,.62)):'0';crit.classList.toggle('on',hpq<.22);
 }
 
@@ -1191,7 +3221,7 @@ const FINAL_BOSS_LIMIT_V417=90;
 function tickBossDeadlineV417(dt){
   const boss=enemies.find(e=>e.finalBoss&&!e.dead&&e.hp>0);
   if(!boss)return false;
-  if(boss.encounterPhaseV526){boss.bossSecondsV417=Math.max(0,t-(boss.encounterAtV526??300));return false;}
+  if(boss.encounterPhaseV526){boss.bossSecondsV417=Math.max(0,t-(boss.encounterAtV526??stageSpecV526().finalAt));return false;}
   if(boss.bossSecondsV417===undefined)boss.bossSecondsV417=FINAL_BOSS_LIMIT_V417;
   boss.bossSecondsV417=Math.max(0,boss.bossSecondsV417-dt);
   if(boss.bossSecondsV417<=0){
@@ -1448,15 +3478,45 @@ function applyThreatAdaptation(){
   let pool=THREAT_POOL.filter(x=>!usedThreats.includes(x.id));if(!pool.length)return;
   let pick=pool[Math.floor(Math.random()*pool.length)];usedThreats.push(pick.id);pick.apply();threatNames.push(pick.name);
   $('threatBadge').style.display='block';$('threatBadge').innerHTML='ADAPTATION<br>'+threatNames.join(' · ');
-  announceEncounter(pick.name,pick.sub);flash('ENEMY ADAPTATION DETECTED',850);cameraShake=Math.max(cameraShake,4);
+  // GAMEPLAY01: the adaptation buff applies NOW, but its secondary banner must not hide an active tactical wave.
+  if(gp01CoreStages()){/* Threat badge conveys this silent sector change; stats still apply. */}
+  else if(gp01QueuedSectorNotice&&gp01QueuedSectorNotice.sector===sector){gp01QueuedSectorNotice.adaptation=pick.name;}
+  else{announceEncounter(pick.name,pick.sub);flash('ENEMY ADAPTATION DETECTED',850);}
+  cameraShake=Math.max(cameraShake,4);
+}
+// GAMEPLAY01 V657: wave-first notification priority for the first 180s of stage 1.
+// Sector rules, threat modifiers and encounter times still execute at their original timestamps.
+function gp01UpcomingTacticalWave(){
+  if(tacticalWaveIndex>=gp01WaveTimes().length)return false;
+  const until=gp01WaveTimes()[tacticalWaveIndex]-t;
+  return until>=0&&until<=3;
+}
+function gp01SectorNoticeBusy(){
+  return (meta.stage||1)===1&&t<=180&&((tacticalWave&&!tacticalWave.cleared)||gp01UpcomingTacticalWave());
+}
+function gp01FlushSectorNotice(){
+  const notice=gp01QueuedSectorNotice;
+  if(!notice||ended||choosing||rewardChoosing||extractionMode||tacticalWave||waveBreather>0||directorMajorActive()||gp01UpcomingTacticalWave())return false;
+  gp01QueuedSectorNotice=null;
+  triggerSectorPresentation();
+  announceEncounter('SECTOR '+(notice.sector+1),notice.adaptation||SECTORS[notice.sector].name);
+  flash(notice.flash,notice.ms);
+  beep(notice.freq,.08,'square',.025);
+  return true;
 }
 function setSector(n){
-  if(sector===n)return;sector=n;directorHold(1.25);buildFloorDecor(true);triggerSectorPresentation();
+  if(sector===n)return false;
+  const quiet=gp01CoreStages();
+  const defer=!quiet&&gp01SectorNoticeBusy();
+  sector=n;directorHold(1.25);buildFloorDecor(true);
   $('phaseBadge').textContent='STAGE '+meta.stage+' · SECTOR '+(n+1)+' · '+SECTORS[n].name;
-  announceEncounter('SECTOR '+(n+1),SECTORS[n].name);
-  cameraShake=Math.max(cameraShake,5);
-  for(let i=0;i<22;i++){let p=worldPointInView(24);particles.push({kind:'rift',x:p.x,y:p.y,vx:rand(-20,20),vy:rand(-20,20),r:rand(1.2,2.8),life:rand(.22,.55)});}
+  if(defer)gp01QueuedSectorNotice={sector:n,adaptation:null,flash:n===1?'PREDATOR WARD BREACHED':n===2?'TOXIC VATS ONLINE':'OVERGROWTH CORE ENTERED',ms:900,freq:n===1?340:n===2?390:440};
+  else if(!quiet){triggerSectorPresentation();announceEncounter('SECTOR '+(n+1),SECTORS[n].name);}
+  if(!quiet){cameraShake=Math.max(cameraShake,5);
+    for(let i=0;i<22;i++){let p=worldPointInView(24);particles.push({kind:'rift',x:p.x,y:p.y,vx:rand(-20,20),vy:rand(-20,20),r:rand(1.2,2.8),life:rand(.22,.55)});}}
+
   setTimeout(()=>{if(running&&!ended&&!extractionMode)applyThreatAdaptation()},520);
+  return defer;
 }
 // V352: stage exit must always spawn inside the CURRENT visible/accessible camera area.
 // It never trusts a boss death position, so an off-screen/edge boss cannot strand the exit outside the map.
@@ -1791,7 +3851,7 @@ function completeWorldSite(s){
 
 function activateHotspot(s){
   if(!s||s.triggered||s.claimed)return;s.triggered=true;s.active=true;const stage=Math.max(1,meta.stage||1),count=6+Math.min(4,Math.floor(stage/3));s.remaining=count+1;directorHold(.8);
-  const alpha=spawnEnemy('brute');alpha.x=s.x;alpha.y=s.y;alpha.r+=4;alpha.hp*=2.8;alpha.maxHp=alpha.hp;alpha.dmg*=1.28;alpha.xp*=2.2;resolveTerrainBody(alpha,alpha.r);alpha.worldSiteId=s.id;alpha.worldHotspot=true;alpha.spawnFx=.5;
+  const alpha=spawnEnemy('brute',false,null,true);alpha.x=s.x;alpha.y=s.y;alpha.r+=4;alpha.hp*=2.8;alpha.maxHp=alpha.hp;alpha.dmg*=1.28;alpha.xp*=2.2;resolveTerrainBody(alpha,alpha.r);alpha.worldSiteId=s.id;alpha.worldHotspot=true;alpha.spawnFx=.5;
   for(let i=0;i<count;i++){const e=spawnEnemy(i%3===0?'runner':i%4===0?'spitter':'crawler');let a=i/count*TAU,r=32+rand(0,30);e.x=clamp(s.x+Math.cos(a)*r,28,WORLD_W-28);e.y=clamp(s.y+Math.sin(a)*r,28,WORLD_H-28);resolveTerrainBody(e,e.r);e.worldSiteId=s.id;e.worldHotspot=true;e.spawnFx=.42;}
   announceEncounter('ELITE NEST AWAKENED','PURGE '+s.remaining+' HOSTILES');flash('ELITE HOTSPOT · '+s.remaining+' HOSTILES',850);cameraShake=Math.max(cameraShake,5);
 }
@@ -1801,7 +3861,7 @@ function activateZoneEvent(s){
   s.zone='facility';
   const def=zoneEventDef(s),stage=Math.max(1,meta.stage||1),count=def.baseAdds+Math.min(3,Math.floor(stage/4));
   s.triggered=true;s.active=true;s.remaining=count+1;s.eventTick=.9;s.eventPulse=0;directorHold(1.15);
-  const lead=spawnEnemy(def.leader);lead.x=s.x;lead.y=s.y;lead.r=Math.max(lead.r,def.r);lead.hp*=def.hp;lead.maxHp=lead.hp;lead.dmg*=def.dmg;lead.spd*=s.zone==='titan'?.94:1.02;lead.xp*=2.8;lead.eliteArmor=s.zone==='titan'?.10:.06;lead.zoneElite=true;lead.zoneEliteName=def.eliteName;resolveTerrainBody(lead,lead.r);lead.worldSiteId=s.id;lead.worldHotspot=true;lead.spawnFx=.62;lead.eventAnchor=s.id;
+  const lead=spawnEnemy(def.leader,false,null,true);lead.x=s.x;lead.y=s.y;lead.r=Math.max(lead.r,def.r);lead.hp*=def.hp;lead.maxHp=lead.hp;lead.dmg*=def.dmg;lead.spd*=s.zone==='titan'?.94:1.02;lead.xp*=2.8;lead.eliteArmor=s.zone==='titan'?.10:.06;lead.zoneElite=true;lead.zoneEliteName=def.eliteName;resolveTerrainBody(lead,lead.r);lead.worldSiteId=s.id;lead.worldHotspot=true;lead.spawnFx=.62;lead.eventAnchor=s.id;
   for(let i=0;i<count;i++){
     const type=def.adds[i%def.adds.length],e=spawnEnemy(type);let a=i/count*TAU+rand(-.18,.18),rr=42+rand(5,40);
     e.x=clamp(s.x+Math.cos(a)*rr,28,WORLD_W-28);e.y=clamp(s.y+Math.sin(a)*rr,28,WORLD_H-28);resolveTerrainBody(e,e.r);e.worldSiteId=s.id;e.worldHotspot=true;e.zoneEventAdd=true;e.spawnFx=.46;
@@ -1947,8 +4007,7 @@ function failGeneRift(){
   let x=rift.x,y=rift.y;if(rift.siteId){const s=worldSites.find(v=>v.id===rift.siteId);if(s){s.claimed=true;s.active=false;}}riftFail++;rift=null;$('objectiveBadge').style.display='none';
   flash('RIFT COLLAPSED · SWARM INCOMING',1100);beep(80,.2,'sawtooth',.035);
   particles.push({kind:'deathRing',x,y,r:8,max:60,life:.42,maxLife:.42});
-  for(let i=0;i<4;i++)spawnEnemy('runner');
-  for(let i=0;i<2;i++)spawnEnemy(t>120?'spitter':'crawler');
+  for(let i=0;i<6;i++)spawnEnemy(i<4?'runner':t>120?'spitter':'crawler',false,null,false,true);
 }
 function updateGeneRift(dt){
   if(!rift)return;
@@ -1983,14 +4042,19 @@ function updatePurges(dt){
   purges=purges.filter(z=>z.warn>0||z.active>0);
 }
 
-const TACTICAL_WAVE_TIMES=[42,98,158,224];
+// Used for the existing opening-stage optional events and sector presentation.
+function gp01CoreStages(){return (meta.stage||1)>=1&&(meta.stage||1)<=5;}
+function gp01WaveTimes(){return stageSpecV526().assaultTimes;}
+function gp01PreludeActive(){
+ const spec=stageSpecV526();
+ return spec.boss&&t>=spec.warningAt&&t<spec.finalAt;
+}
 const TACTICAL_WAVES=[
   {name:'SWARM FRONT',sub:'MASS CONTACT · CLEAR FAST',make(){return [['crawler',6],['runner',2]]}},
   {name:'HUNTER PACK',sub:'FLANKERS INBOUND',make(){let sp=meta.route==='inferno'?'embermaw':meta.route==='cryo'?'froststalker':meta.route==='gene'?'symbiote':'runner';return [['runner',7],['brute',2],[sp,1]]}},
   {name:'BULWARK COLUMN',sub:'BREAK SUPPORT FIRST',make(){return [['warden',1],['brute',3],['spitter',3],['crawler',4]]}},
   {name:'KILL CELL',sub:'LATE-STAGE MIXED ASSAULT',make(){let sp=meta.route==='inferno'?'embermaw':meta.route==='cryo'?'froststalker':meta.route==='gene'?'symbiote':'spitter';return [['spitter',4],['runner',5],['warden',1],[sp,2]]}}
 ];
-function tacticalWaveBlocked(){return extractionMode||rift||rewardChoosing||choosing||ended||enemies.some(e=>!e.dead&&(e.elite||e.finalBoss||e.nemesis))}
 function updateWaveBadge(){
   const el=$('waveBadge'),key=tacticalWave?('w:'+tacticalWave.id+':'+tacticalWave.killed+':'+Math.ceil(tacticalWave.time)+':'+(tacticalWave.cleared?1:0)+':'+(tacticalWave.rapid?1:0)+':'+(tacticalWave.reward||0)):(waveBreather>0?'r:'+Math.ceil(waveBreather*10):'off');
   if(key===waveHudKey)return;waveHudKey=key;
@@ -2004,13 +4068,20 @@ function finishTacticalWave(success){
   if(success&&!tacticalWave.cleared){waveBreather=3.0;directorBreathe(3.0);
     tacticalWave.cleared=true;waveClears++;let elapsed=(tacticalWave.startTime||18)-tacticalWave.time,rapid=elapsed<=9.5,reward=8+Math.min(8,meta.stage||1)+(tacticalWaveIndex>=3?2:0)+(rapid?4:0);tacticalWave.reward=reward;tacticalWave.rapid=rapid;if(rapid)rapidWaveClears++;dnaTotal+=reward;predation=Math.min(100,predation+(rapid?22:16));player.hp=Math.min(player.maxHp,player.hp+(rapid?9:6));activeReady=Math.max(0,activeReady-(rapid?1.0:.7));announceEncounter(rapid?'RAPID DOMINATION':'WAVE DOMINATED',(rapid?'FAST CLEAR · ':'TACTICAL CLEAR · ')+'DNA +'+reward);flash(rapid?'RAPID CLEAR · PREDATION +22%':'DOMINATED · PREDATION +16%',820);cameraShake=Math.max(cameraShake,rapid?7:5);beep(rapid?860:740,.08,'triangle',.028);updateWaveBadge();
     setTimeout(()=>{if(tacticalWave&&tacticalWave.cleared){tacticalWave=null;updateWaveBadge()}},1150);
-  }else if(!success){directorBreathe(1.15);tacticalWave=null;updateWaveBadge();}
+  }else if(!success){directorBreathe(gp01CoreStages()?3.0:1.15);tacticalWave=null;updateWaveBadge();}
 }
 function spawnTacticalWave(index){
-  if(index>=TACTICAL_WAVES.length||tacticalWave||!directorCanStart('wave'))return false;directorHold(1.15);
-  const def=stageWaveDefV526(index),id=++tacticalWaveSerial,layout=def.make();let total=0;
-  for(const [type,count] of layout){for(let i=0;i<count;i++){let e=spawnEnemy(type);e.waveId=id;e.waveMarked=true;e.spawnFx=.42;particles.push({kind:'supportPulse',x:e.x,y:e.y,r:6,max:e.r+24,life:.34,maxLife:.34,color:'impact'});total++;}}
+  if(index>=gp01WaveTimes().length||tacticalWave)return false;directorHold(1.15);
+  const def=stageWaveDefV526(index),id=++tacticalWaveSerial;let total=0;
+  for(let i=0;i<def.count;i++){
+    const e=spawnEnemy(enemyType(),false,null,false,true);
+    if(!e||e.dead)continue;
+    e.waveId=id;e.waveMarked=true;e.spawnFx=.42;
+    particles.push({kind:'supportPulse',x:e.x,y:e.y,r:6,max:e.r+24,life:.34,maxLife:.34,color:'impact'});
+    total++;
+  }
   if(!total)return;
+  stageFlowV526.assaultBirths=(stageFlowV526.assaultBirths||0)+total;
   tacticalWave={id,name:def.name,sub:def.sub,total,killed:0,time:18,startTime:18,cleared:false,reward:0};tacticalWaveIndex=index+1;discover('combat:waves');
   showWaveIntro(def.name,def.sub,total);announceEncounter(def.name,def.sub);flash('TACTICAL WAVE · '+total+' HOSTILES',750);updateWaveBadge();
   return true;
@@ -2018,8 +4089,11 @@ function spawnTacticalWave(index){
 function updateTacticalWaves(dt){
   waveBreather=Math.max(0,waveBreather-dt);
   if(tacticalWave&&!tacticalWave.cleared){tacticalWave.time-=dt;if(tacticalWave.time<=0)finishTacticalWave(false)}
-  if(!tacticalWave&&tacticalWaveIndex<TACTICAL_WAVE_TIMES.length&&t>=TACTICAL_WAVE_TIMES[tacticalWaveIndex]&&!tacticalWaveBlocked())spawnTacticalWave(tacticalWaveIndex);
+  const scheduled=gp01WaveTimes();
+  if(!nextBoss&&!stageFlowV526.closing&&!stageFlowV526.result&&!extractionMode&&!tacticalWave&&!gp01PreludeActive()&&
+     tacticalWaveIndex<scheduled.length&&t>=scheduled[tacticalWaveIndex])spawnTacticalWave(tacticalWaveIndex);
   updateWaveBadge();
+  gp01FlushSectorNotice();
 }
 function updateControlVisibility(){
   const show=running&&(coarsePointer||W<700)&&!ended;
@@ -2051,8 +4125,33 @@ function updateCoach(){
 }
 // V174: XP-only progression. No minimum-time or level-up cooldown gate.
 const BALANCE_TARGETS={elite1Level:2,elite2Level:4,bossLevel:6};
+const ORDINARY_MONSTER_HP=Object.freeze({
+ crawler:12,runner:10,brute:120,spitter:25,warden:140,ripper:20,
+ symbiote:70,mauler:150,froststalker:45,embermaw:80,bileback:50
+});
+const ORDINARY_HP_TEMPO=Object.freeze([1,1.11,1.22,1.33,1.43,1.54,1.65]);
+const ORDINARY_MONSTER_XP=Object.freeze({
+ crawler:.9,runner:1,brute:2.5,spitter:1.5,warden:2.2,ripper:1.1,
+ symbiote:1.8,mauler:3,froststalker:1.8,embermaw:2,bileback:1.8
+});
+function ordinaryHealthTimeMultiplier(seconds=t){
+ const beat=clamp(seconds,0,STAGE_FIGHT_SECONDS)/150;
+ const start=Math.min(ORDINARY_HP_TEMPO.length-2,Math.floor(beat));
+ const low=ORDINARY_HP_TEMPO[start],high=ORDINARY_HP_TEMPO[start+1];
+ return low+(high-low)*(beat-start);
+}
 function hpTempoAt(sec=t){
-  sec=Math.max(0,sec);return 1+sec*.0021+sec*sec*.0000038;
+ sec=Math.max(0,sec);
+ return 1+sec*.0021+sec*sec*.0000038;
+}
+let scheduledMajorHealthTime=null;
+function withMajorHealthTime(legacySeconds,spawn){
+ const previous=scheduledMajorHealthTime;
+ scheduledMajorHealthTime=legacySeconds;
+ try{return spawn();}finally{scheduledMajorHealthTime=previous;}
+}
+function majorHealthMultiplier(){
+ return hpTempoAt(scheduledMajorHealthTime??t);
 }
 function damageTempoAt(sec=t){
   sec=Math.max(0,sec);
@@ -2062,8 +4161,21 @@ function damageTempoAt(sec=t){
 }
 function targetLevelAt(sec=t){return Math.min(12,1+Math.max(0,sec)/23)}
 function xpCatchupMul(){return 1;}
-function eliteSpawnReady(which){
-  const spec=stageSpecV526();return which===1&&spec.midAt!==null&&t>=spec.midAt&&t<spec.finalAt&&!stageFlowV526.midSpawned&&!nextBoss&&!rewardChoosing&&!choosing&&!ended;
+function spawnScheduledMajors(){
+ const spec=stageSpecV526();
+ if(nextBoss||ended||choosing||rewardChoosing||stageFlowV526.closing||t>=spec.finalAt)return;
+ if(!nextElite2&&t>=STAGE_ELITE_TIMES[0]){
+  const e=withMajorHealthTime(LEGACY_MAJOR_HP_TIMES.elite1,()=>spawnEliteSpitter(false));
+  nextElite2=!!e&&!e.dead;
+ }
+ if(spec.midAt!==null&&!stageFlowV526.midSpawned&&t>=spec.midAt){
+  const e=withMajorHealthTime(LEGACY_MAJOR_HP_TIMES.mid,spawnElite);
+  stageFlowV526.midSpawned=!!e&&!e.dead;
+ }
+ if(!nextElite3&&t>=STAGE_ELITE_TIMES[1]){
+  const e=withMajorHealthTime(LEGACY_MAJOR_HP_TIMES.elite2,()=>spawnEvoHunter(false));
+  nextElite3=!!e&&!e.dead;
+ }
 }
 function bossSpawnReady(){
   const spec=stageSpecV526();return spec.boss&&t>=spec.finalAt&&!nextBoss&&!ended&&!enemies.some(e=>!e.dead&&e.finalBoss);
@@ -2086,7 +4198,7 @@ function prepareBossArena(){
   lootSweep=Math.max(lootSweep,1.2);cameraShake=Math.max(cameraShake,4);
 }
 function applyEliteEncounterStats(e,baseHp,baseSpd,baseDmg){
-  const timeHp=hpTempoAt(t),stage=Math.max(1,meta.stage||1);
+  const timeHp=majorHealthMultiplier(),stage=Math.max(1,meta.stage||1);
   e.hp=baseHp*timeHp*threatMods.hp*routeMods.enemyHp*routeMods.eliteHp*stageScale;e.maxHp=e.hp;
   e.spd=baseSpd*(1+Math.min(.30,t*.0010))*threatMods.speed*routeMods.enemySpeed*stageSpeedScale(stage);
   e.dmg=baseDmg*damageTempoAt(t)*threatMods.damage*(routeMods.enemyDmg||1)*stageDamageScale(stage);
@@ -2124,7 +4236,7 @@ function livingCount(type){let n=0;for(const e of enemies)if(!e.dead&&(!type||e.
 function weightedEnemyPick(weights){
   let entries=Object.entries(weights).filter(([,w])=>w>0),sum=entries.reduce((a,[,w])=>a+w,0),r=Math.random()*sum;
   for(const [type,w] of entries){r-=w;if(r<=0)return type}
-  return 'crawler';
+  return entries.at(-1)?.[0]||stageEnemyTypesAt()[0];
 }
 const G02_PROFILES_V1=[{"id":"swarm","ko":"군집 압박","unlock":1,"weights":{"crawler":60,"runner":40}},{"id":"hunt","ko":"측면 추격","unlock":2,"weights":{"crawler":20,"runner":55,"brute":25}},{"id":"barrage","ko":"원거리 견제","unlock":4,"weights":{"crawler":28,"runner":32,"spitter":30,"brute":10}},{"id":"bulwark","ko":"장벽 진군","unlock":6,"weights":{"crawler":25,"runner":15,"brute":38,"warden":22}},{"id":"symbiosis","ko":"지원 교란","unlock":8,"weights":{"crawler":20,"runner":25,"brute":10,"spitter":18,"warden":12,"symbiote":15}},{"id":"mutation","ko":"변이 혼성","unlock":13,"weights":{"crawler":18,"runner":22,"brute":10,"spitter":10,"warden":8,"symbiote":10,"froststalker":12,"embermaw":10}}];
 const G02_STAGE_IDS_V1=[''];
@@ -2141,142 +4253,29 @@ function g02ProfileV1(stage=meta.stage||1){
   }
   return G02_PROFILES_V1.find(p=>p.id===G02_STAGE_IDS_V1[n])||G02_PROFILES_V1[0];
 }
-// G02 V2: six timed encounter beats reshuffle existing ordinary-enemy odds only.
-// No extra units, majors, rewards, saves or assets are created by this phase logic.
-const G02_WINDOWS_V2=[
- {id:'warmup',start:0,mul:{crawler:1.24,runner:.90}},
- {id:'pressure',start:120,mul:{runner:1.18,brute:1.07}},
- {id:'midboss',start:300,mul:{brute:.72,spitter:.78,warden:.72,symbiote:.74}},
- {id:'elite1',start:420,mul:{brute:1.16,warden:1.20,spitter:.92}},
- {id:'elite2',start:510,mul:{runner:1.14,spitter:1.14,warden:1.04}},
- {id:'final',start:600,mul:{crawler:1.22,runner:.85,brute:.80,spitter:.80,warden:.80,symbiote:.80}}
-];
-function g02WindowV2(seconds=t){
- const value=Number.isFinite(Number(seconds))?Math.max(0,Number(seconds)):0;
- for(let i=G02_WINDOWS_V2.length-1;i>=0;i--)if(value>=G02_WINDOWS_V2[i].start)return G02_WINDOWS_V2[i];
- return G02_WINDOWS_V2[0];
+const ORDINARY_MONSTER_WEIGHT=Object.freeze({
+ crawler:160,runner:100,brute:20,spitter:35,warden:15,ripper:60,
+ symbiote:30,mauler:15,froststalker:28,embermaw:25,bileback:24
+});
+const ORDINARY_TANK_INTERVAL=Object.freeze({
+ brute:1.8,warden:2.6,symbiote:1.6,mauler:2.8,embermaw:1.9
+});
+function ordinaryTypeReady(type,seconds=t){
+ return seconds+1e-8>=(stageFlowV526.ordinaryTypeNext?.[type]??0);
 }
-function g02PhaseWeightsV2(profile,seconds=t){
- const phase=g02WindowV2(seconds),out={};
- for(const [key,val] of Object.entries(profile))out[key]=Math.max(0,val*(phase.mul[key]||1));
- return out;
+function ordinaryWeights(types,seconds=t){
+ const weights={};
+ for(const type of types)if(ordinaryTypeReady(type,seconds))weights[type]=ORDINARY_MONSTER_WEIGHT[type];
+ return weights;
 }
-function g02MixNormalV1(base,stage=meta.stage||1,seconds=t){
-  const profile=g02ProfileV1(stage),weights=g02PhaseWeightsV2(profile.weights,seconds);
-  const active=Object.entries(base).filter(([name,w])=>w>0&&stageSpecV526(stage).types.includes(name));
-  if(!active.length)return base;
-  const targetTotal=active.reduce((total,[name])=>total+(weights[name]||0),0);
-  if(!targetTotal)return base;
-  const baseTotal=active.reduce((total,[,w])=>total+w,0);
-  // Lower pressure at opening and around the existing mid-boss; no spawn-count change.
-  const influence=seconds<120?.26:seconds<300?.42:seconds<420?.31:seconds<510?.48:seconds<600?.53:.24;
-  const mixed={...base};
-  for(const [name,w] of active){
-    mixed[name]=w*(1-influence)+(weights[name]||0)/targetTotal*baseTotal*influence;
-  }
-  // G02 90% safety gate: bound both dangerous classes together, then preserve
-  // the total original weighted mass. The director still controls caps/spawn count.
-  const ranged=new Set(['spitter','froststalker']),support=new Set(['warden','symbiote']);
-  let rangedSum=0,supportSum=0,otherSum=0;
-  for(const [name] of active){const w=mixed[name];if(ranged.has(name))rangedSum+=w;else if(support.has(name))supportSum+=w;else otherSum+=w;}
-  const mass=rangedSum+supportSum+otherSum;
-  if(otherSum>0&&mass>0){
-    const pR=Math.min(.35,rangedSum/mass),pS=Math.min(.30,supportSum/mass),pO=1-pR-pS;
-    const kR=rangedSum?baseTotal*pR/rangedSum:1,kS=supportSum?baseTotal*pS/supportSum:1,kO=baseTotal*pO/otherSum;
-    for(const [name] of active)mixed[name]*=ranged.has(name)?kR:support.has(name)?kS:kO;
-  }
-  return mixed;
-}
-// G02 V2: all four legacy tactical waves receive an identifiable formation.
-// Multipliers are composition-only; existing wave slots, counts and caps are authoritative.
-const G02_WAVE_BEATS_V2=[
- {id:'BREACH',ko:'돌파',boost:{crawler:1.16,runner:1.10}},
- {id:'PURSUE',ko:'추격',boost:{runner:1.22,brute:1.10,embermaw:1.12}},
- {id:'BREAK',ko:'저지선',boost:{brute:1.20,warden:1.18,symbiote:1.08}},
- {id:'SURGE',ko:'총공세',boost:{spitter:1.20,froststalker:1.16,embermaw:1.12}}
-];
-function g02WaveWeightsV2(stage,waveIndex){
- const beat=G02_WAVE_BEATS_V2[((Math.trunc(waveIndex)||0)%4+4)%4];
- const weights=g02ProfileV1(stage).weights,out={};
- for(const [type,weight] of Object.entries(weights))out[type]=weight*(beat.boost[type]||1);
- // Cap group proportions without removing a type or changing the wave count.
- for(const [group,limit] of [[['spitter','froststalker'],.35],[['warden','symbiote'],.30]]){
-  const share=group.reduce((a,k)=>a+(out[k]||0),0),total=Object.values(out).reduce((a,v)=>a+v,0);
-  if(share>0&&share/total>limit){const other=total-share,mult=(limit*other)/((1-limit)*share);for(const k of group)if(out[k])out[k]*=mult;}
- }
- return out;
-}
-function g02RemixWaveV1(stage,waveIndex,base){
-  const weights=g02WaveWeightsV2(stage,waveIndex),entry=Object.entries(weights).filter(([,v])=>v>0);
-  const permitted=new Set(stageSpecV526(stage).types);
-  const active=entry.filter(([key])=>permitted.has(key));
-  if(!active.length||!Array.isArray(base)||!base.length)return base;
-  const assigned=new Map(),total=active.reduce((a,[,v])=>a+v,0);
-  function pick(slot,skip){
-    const opts=active.filter(([key])=>key!==skip);
-    const pool=opts.length?opts:active;
-    const poolTotal=pool.reduce((a,[,v])=>a+v,0);
-    let h=(Math.imul(stage+17,0x9e3779b1)^Math.imul(waveIndex+1,0x85ebca6b)^Math.imul(slot+3,0xc2b2ae35))>>>0;
-    h=Math.imul(h^(h>>>16),0x7feb352d);h=Math.imul(h^(h>>>15),0x846ca68b);h=(h^(h>>>16))>>>0;
-    let roll=h%poolTotal;
-    for(const [key,v] of pool){roll-=v;if(roll<0)return key;}
-    return pool[pool.length-1][0];
-  }
-  let first=null;
-  for(let i=0;i<base.length;i++){
-    const pair=base[i],count=pair&&pair[1];
-    if(!Array.isArray(pair)||pair.length!==2||!Number.isSafeInteger(count)||count<0)return base;
-    const name=pick(i,(i===1&&active.length>1)?first:null);
-    if(i===0)first=name;
-    assigned.set(name,(assigned.get(name)||0)+count);
-  }
-  return Array.from(assigned.entries());
-}
-window.__EVOLVE_G02_ENCOUNTERS_V1__={read:(stage=meta.stage||1,seconds=t)=>({stage,profile:g02ProfileV1(stage).id,window:g02WindowV2(seconds).id,weights:g02PhaseWeightsV2(g02ProfileV1(stage).weights,seconds)})};
-
 function enemyType(){
-  const specialist=meta.route==='cryo'?'froststalker':meta.route==='gene'?'symbiote':meta.route==='inferno'?'embermaw':null;
-  const tier=stageCompositionTier();
-  let w=sector===0
-    ?{crawler:72,runner:t>10?24:15,brute:t>24?3:0,spitter:t>32?1:0}
-    :sector===1
-      ?{crawler:60,runner:29,brute:6,spitter:5}
-      :sector===2
-        ?{crawler:53,runner:27,brute:7,spitter:7,warden:3}
-        :{crawler:48,runner:25,brute:8,spitter:8,warden:4};
-  const profile=campaignStageProfile(),cycle=campaignCycleStage();
-  w.crawler=(w.crawler||0)*profile.fodder;w.runner=(w.runner||0)*profile.fodder;
-  w.runner=(w.runner||0)+tier*2.0;w.brute=(w.brute||0)+tier*1.0*profile.special;w.spitter=(w.spitter||0)+tier*.85*profile.special;
-  if(sector>=1&&tier>=2)w.warden=(w.warden||0)+(tier-1)*.75*profile.special;
-  if(cycle>=6){w.runner=(w.runner||0)+3;w.spitter=(w.spitter||0)+1.2;}
-  if(cycle>=8){w.brute=(w.brute||0)+1.5;w.warden=(w.warden||0)+1.1;}
-  if(specialist){const sw=sector===0?(t>30?2+tier*.5:0):sector===1?4+tier*.7:sector===2?5+tier:7+tier;w[specialist]=(w[specialist]||0)+sw;}
-  // STAGE05-B01 20%: stronger runner/spitter mix; Warden support begins at 150s.
-  if((meta.stage||1)===5&&t>=90&&t<stageSpecV526().finalAt-3&&
-    !stage5MidBossLiveV633()&&
-    (t<stageSpecV526().midAt-3||t>=stageSpecV526().midAt+3)){
-    w.runner=(w.runner||0)*(t<150?1.22:1.30);
-    w.spitter=(w.spitter||0)*(t<150?1.35:1.60);
-    if(t>=150)w.warden=(w.warden||0)+6.5;
-    else w.warden=0;
-  }
-  // R06: stage-5 challenge comes from timed coordination, not global HP inflation.
-  // Reuse only permitted existing units; G02 ranged/support share limits still apply.
-  if(r06Stage5PressureAllowedV2(t)){
-    const beat=r06Stage5PressureBeatV1(t);
-    if(beat==='flank')w.runner=(w.runner||0)*1.12;
-    if(beat==='crossfire'){w.spitter=(w.spitter||0)*1.12;w.warden=(w.warden||0)+2;}
-    if(beat==='lastPush')w.spitter=(w.spitter||0)*1.16;
-  }
-  // R02: Existing G02 probability remix only. V635 spawning/uncapped logic is retained.
-  w=g02MixNormalV1(w,meta.stage||1,t);
-  // V521: enemy composition depends on time/stage, never the map quadrant.
-
-  const permittedV526=stageSpecV526().types;for(const type of Object.keys(w))if(!permittedV526.includes(type))w[type]=0;
-  // V634: No specialist species-count ceiling. Type composition still follows stage/time weights.
-  const last=enemyTypeHistory.at(-1),prev=enemyTypeHistory.at(-2);if(last&&w[last])w[last]*=.42;if(prev&&w[prev])w[prev]*=.72;
-  const pick=weightedEnemyPick(w);enemyTypeHistory.push(pick);if(enemyTypeHistory.length>5)enemyTypeHistory.shift();return pick;
+ return weightedEnemyPick(ordinaryWeights(stageEnemyTypesAt()));
 }
+window.__EVOLVE_G02_ENCOUNTERS_V1__={read:(stage=meta.stage||1,seconds=t)=>({
+ stage,profile:g02ProfileV1(stage).id,
+ weights:Object.fromEntries(stageEnemyTypesAt(stage,seconds).map(type=>[type,ORDINARY_MONSTER_WEIGHT[type]]))
+})};
+
 const separationMovedV425=[];
 let separationStampV425=1,separationPhaseV425=0;
 function separateEnemiesSpatial(){
@@ -2333,11 +4332,14 @@ function applyBioTitanBalanceV520(e){
  e.bioBalanceV520={version:'V520',baseMaxHP,healthMultiplier:multiplier};
 }
 
-function spawnEnemy(type=enemyType(),boss=false,venomOwnerV553=null){
-  const venomAddV553=!!(venomOwnerV553?.venomV537&&venomOwnerV553.finalBoss&&!venomOwnerV553.dead&&venomOwnerV553.hp>0&&['crawler','spitter'].includes(type));
-  if(!venomAddV553)type=permittedEnemyV526(type,boss);
+function spawnEnemy(type=enemyType(),boss=false,owner=null,eliteSpawn=false,cameraSpawn=false){
+  const bossSummon=!!(owner&&(owner.finalBoss||owner.stageMidV526)&&!owner.dead&&owner.hp>0);
+  const venomAddV553=bossSummon&&!!owner.venomV537&&['crawler','spitter'].includes(type);
+  const ordinarySpawn=!boss&&type!=='boss'&&!bossSummon&&!eliteSpawn;
+  const naturalOrdinary=ordinarySpawn&&!(evolveAdminEnabledV585&&upgradeSpawnPermissionV593);
+  if(naturalOrdinary)type=permittedEnemyV526(type);
   let side=Math.random()*4|0,x,y,m=34,vr=cameraRect(m);if(side===0){x=rand(vr.l,vr.r);y=vr.t}else if(side===1){x=vr.r;y=rand(vr.t,vr.b)}else if(side===2){x=rand(vr.l,vr.r);y=vr.b}else{x=vr.l;y=rand(vr.t,vr.b)}x=clamp(x,16,WORLD_W-16);y=clamp(y,16,WORLD_H-16)
-  let e={x,y,type,hit:0,shot:rand(.4,1.5),shotCount:0,boss:false,elite:false,finalBoss:false,vx:0,vy:0,kx:0,ky:0,dashCd:rand(.7,1.5),dashPrep:0,burst:0,slamCd:rand(1.2,2.1),strafe:Math.random()<.5?-1:1,flank:Math.random()<.5?-1:1,rolePhase:Math.random()*TAU,patternCd:rand(1.8,2.8),summonCd:5.5,contactCd:0,shieldPulseCd:rand(2.2,4.0),barrier:0,barrierMax:0,healBeam:0,healTarget:null,frostSpecialCd:rand(2.2,3.4),stagger:0,staggerLock:0,stunned:0,waveId:0,spawnFx:.28,animPhase:Math.random()*TAU,bodyKick:0};
+  let e={x,y,type,ordinarySpawn,hit:0,shot:rand(.4,1.5),shotCount:0,boss:false,elite:false,finalBoss:false,vx:0,vy:0,kx:0,ky:0,dashCd:rand(.7,1.5),dashPrep:0,burst:0,slamCd:rand(1.2,2.1),strafe:Math.random()<.5?-1:1,flank:Math.random()<.5?-1:1,rolePhase:Math.random()*TAU,patternCd:rand(1.8,2.8),summonCd:5.5,contactCd:0,shieldPulseCd:rand(2.2,4.0),barrier:0,barrierMax:0,healBeam:0,healTarget:null,frostSpecialCd:rand(2.2,3.4),stagger:0,staggerLock:0,stunned:0,waveId:0,spawnFx:.28,animPhase:Math.random()*TAU,bodyKick:0};
   if(enemyCombatTypeV596(type)==='crawler')Object.assign(e,{r:6.8,hp:38,maxHp:38,spd:56,dmg:6.2,xp:1.35});
   if(enemyCombatTypeV596(type)==='runner')Object.assign(e,{r:5.8,hp:32,maxHp:32,spd:90,dmg:6.6,xp:1.55});
   if(enemyCombatTypeV596(type)==='brute')Object.assign(e,{r:12.5,hp:190,maxHp:190,spd:32,dmg:17,xp:5.2});
@@ -2355,9 +4357,54 @@ function spawnEnemy(type=enemyType(),boss=false,venomOwnerV553=null){
     if(bossName==='BIO TITAN'&&!bioLoadStateV510.fullReady)warmBioMotionV510();
     $('bossbar').style.display='block';$('bossname').textContent=bossName;
   }
-  const species=NEW_MONSTER_SPECIES_V596[type];if(species){e.hp*=species.hp;e.maxHp=e.hp;e.spd*=species.speed;e.dmg*=species.damage;}
-  const spawnZone=worldZoneAt(x,y);e.zoneId=spawnZone.id;if(!(type==='boss'||boss)){e.hp*=spawnZone.enemyHp;e.dmg*=spawnZone.enemyDmg;e.spd*=spawnZone.enemySpd;e.xp*=spawnZone.enemyXp;}
-  let hpTempo=hpTempoAt(t),stage=Math.max(1,meta.stage||1),stageProfile=campaignStageProfile(stage);e.hp*=hpTempo*threatMods.hp*routeMods.enemyHp*stageScale;if(e.finalBoss)e.hp*=stageProfile.bossHp;e.maxHp=e.hp;e.spd*=(1+Math.min(.32,t*.00105))*threatMods.speed*routeMods.enemySpeed*stageSpeedScale(stage);e.dmg*=damageTempoAt(t)*threatMods.damage*(routeMods.enemyDmg||1)*stageDamageScale(stage);if(e.finalBoss)e.dmg*=stageProfile.bossDmg;applyBioTitanBalanceV520(e);resolveTerrainBody(e,e.r);if(TEST_MANUAL_MODE_V458&&!testManualSpawnPermissionV458&&!venomAddV553){e.dead=true;return e;}assignEnemyAppearanceV516(e,stage);if(!TEST_MANUAL_MODE_V458&&(stageFlowV526.result||stageFlowV526.closing||bossArena?.v526)&&!e.finalBoss&&!venomAddV553){e.dead=true;return e;}if(venomAddV553){e.venomAddV553=true;e.venomAddOwnerV553=venomOwnerV553;}enemies.push(e);discover('enemy:'+e.type);if(e.finalBoss){discover('boss:'+e.bossName);syncArtHUDV417();}return e;
+  const species=NEW_MONSTER_SPECIES_V596[type];
+  if(species){
+    if(!ordinarySpawn)e.hp*=species.hp;
+    e.spd*=species.speed;e.dmg*=species.damage;
+  }
+  if(ordinarySpawn)e.xp=ORDINARY_MONSTER_XP[type];
+  if(ordinarySpawn&&cameraSpawn){
+    const point=cameraBirthPoint(e);
+    if(!point){e.dead=true;return e;}
+    e.x=x=point.x;e.y=y=point.y;
+    e.cameraBirth=true;
+  }
+  const spawnZone=worldZoneAt(x,y);
+  e.zoneId=spawnZone.id;
+  if(!(type==='boss'||boss)){
+    if(!ordinarySpawn)e.hp*=spawnZone.enemyHp;
+    e.dmg*=spawnZone.enemyDmg;e.spd*=spawnZone.enemySpd;e.xp*=spawnZone.enemyXp;
+  }
+  const stage=Math.max(1,meta.stage||1),stageProfile=campaignStageProfile(stage);
+  if(ordinarySpawn){
+    // Campaign strength is applied once. Threat and route HP stay on majors.
+    e.hp=ORDINARY_MONSTER_HP[type]*ordinaryHealthTimeMultiplier(t)*stageScale;
+  }else{
+    if(scheduledMajorHealthTime!==null){
+      e.majorHealthTime=scheduledMajorHealthTime;
+      e.majorSpawnTime=t;
+    }
+    const healthTime=bossSummon&&Number.isFinite(owner.majorHealthTime)
+      ?owner.majorHealthTime+Math.max(0,t-owner.majorSpawnTime)
+      :scheduledMajorHealthTime??t;
+    e.hp*=hpTempoAt(healthTime)*threatMods.hp*routeMods.enemyHp*stageScale;
+    if(e.finalBoss)e.hp*=stageProfile.bossHp;
+  }
+  e.maxHp=e.hp;
+  e.spd*=(1+Math.min(.32,t*.00105))*threatMods.speed*routeMods.enemySpeed*stageSpeedScale(stage);
+  e.dmg*=damageTempoAt(t)*threatMods.damage*(routeMods.enemyDmg||1)*stageDamageScale(stage);
+  if(e.finalBoss)e.dmg*=stageProfile.bossDmg;
+  applyBioTitanBalanceV520(e);
+  if(!e.cameraBirth)resolveTerrainBody(e,e.r);
+  if(TEST_MANUAL_MODE_V458&&!testManualSpawnPermissionV458&&!venomAddV553){e.dead=true;return e;}
+  assignEnemyAppearanceV516(e,stage);
+  if(!TEST_MANUAL_MODE_V458&&(stageFlowV526.result||stageFlowV526.closing||bossArena?.v526)&&!e.finalBoss&&!bossSummon){e.dead=true;return e;}
+  if(venomAddV553){e.venomAddV553=true;e.venomAddOwnerV553=owner;}
+  enemies.push(e);
+  if(naturalOrdinary&&ORDINARY_TANK_INTERVAL[type])stageFlowV526.ordinaryTypeNext[type]=t+ORDINARY_TANK_INTERVAL[type];
+  discover('enemy:'+e.type);
+  if(e.finalBoss){discover('boss:'+e.bossName);syncArtHUDV417();}
+  return e;
 }
 const ELITE_AFFIXES=[
   {id:'ravager',name:'RAVAGER',sub:'SPEED +12% · DAMAGE +10%',apply(e){e.spd*=1.12;e.dmg*=1.10;e.elitePatternCd*=.88;}},
@@ -2369,23 +4416,23 @@ function applyEliteAffix(e,baseName){
   e.eliteAffix=a.id;e.eliteAffixName=a.name;e.affixTriggered=false;e.affixCd=2.8+Math.random()*1.4;a.apply(e);e.eliteName=a.name+' '+baseName;discover('eliteAffix:'+a.id);return a;
 }
 function spawnElite(){
-  directorHold(1.5);let e=spawnEnemy('brute');
+  directorHold(1.5);let e=spawnEnemy('brute',false,null,true);
   Object.assign(e,{elite:true,eliteName:'ALPHA BRUTE',r:20,xp:52,slamCd:.9,elitePatternCd:1.3,contactCd:0});
   applyEliteEncounterStats(e,250,29,14);
   let aff=applyEliteAffix(e,'ALPHA BRUTE'),entry=stageMajorArrival(e,'ELITE',.82,'#ffad57');
   $('bossbar').style.display='block';$('bossname').textContent=e.eliteName;$('bossfill').style.width='100%';
   discover('elite:alpha');announceEncounter(e.eliteName,entry.side+' APPROACH · '+aff.sub);flash('ELITE SIGNAL · '+entry.side,1000);cameraShake=6;audioCue('elite');hapticCue('warning');return e;
 }
-function spawnEliteSpitter(){
-  directorHold(1.5);let e=spawnEnemy('spitter');
+function spawnEliteSpitter(showAsMidBoss=true){
+  directorHold(1.5);let e=spawnEnemy('spitter',false,null,true);
   Object.assign(e,{elite:true,midBoss:true,eliteName:'TITAN SENTINEL',bossName:'TITAN SENTINEL',r:23.4,xp:78,shot:.72,elitePatternCd:1.35,contactCd:0});
   applyEliteEncounterStats(e,420,32,11);
   let aff=applyEliteAffix(e,'TITAN SENTINEL'),entry=stageMajorArrival(e,'ELITE',.94,'#ff9a5c');
   $('bossbar').style.display='block';$('bossname').textContent=e.eliteName;$('bossfill').style.width='100%';
-  discover('elite:omega');showBossIntro(e,'MID-BOSS · '+entry.side+' APPROACH');announceEncounter(e.eliteName,entry.side+' APPROACH · '+aff.sub);flash('MID-BOSS SIGNAL · '+entry.side,1150);cameraShake=8;audioCue('elite');hapticCue('warning');return e;
+  discover('elite:omega');const label=showAsMidBoss?'MID-BOSS':'ELITE';showBossIntro(e,label+' · '+entry.side+' APPROACH');announceEncounter(e.eliteName,entry.side+' APPROACH · '+aff.sub);flash(label+' SIGNAL · '+entry.side,1150);cameraShake=8;audioCue('elite');hapticCue('warning');return e;
 }
 function spawnEvoHunter(omega=false){
-  directorHold(1.6);let e=spawnEnemy(omega?'brute':'runner');
+  directorHold(1.6);let e=spawnEnemy(omega?'brute':'runner',false,null,true);
   const name=omega?'OMEGA HUNTER':'GENOME HUNTER';
   Object.assign(e,{elite:true,eliteName:name,bossName:name,r:omega?20:17,xp:omega?118:92,elitePatternCd:omega?.88:1.05,contactCd:0,dashCd:omega?.52:.65,evoChestTier:omega?2:1});
   applyEliteEncounterStats(e,omega?560:385,omega?39:45,omega?16:13);
@@ -2763,7 +4810,7 @@ function addPoison(source){
  const p={source,expires:clock+4,next:clock+.75,damage:.75+(phase-1)*.25};
  if(poison.length>=8){let i=0;for(let j=1;j<poison.length;j++)if(poison[j].expires<poison[i].expires)i=j;p.next=Math.min(poison[i].next,p.next);poison[i]=p;}else poison.push(p);
 }
-function dotDamage(d){if(ended||player.hp<=0)return;const actual=Math.min(player.hp,d);player.hp=Math.max(0,player.hp-d);dotTotal+=actual;dotTicks++;if(player.hp<=0)lose();}
+function dotDamage(d){if(ended||player.hp<=0||window.__EVOLVE_REWORK_INTEGRATION_V2__?.isCoreInvulnerable?.())return;const actual=Math.min(player.hp,d);player.hp=Math.max(0,player.hp-d);dotTotal+=actual;dotTicks++;if(player.hp<=0)lose();}
 function poisonState(){const count=poison.filter(p=>p.expires>clock).length;return {count,remaining:Math.max(0,...poison.map(p=>p.expires-clock)),damageTotal:dotTotal,ticks:dotTicks,blink:count||toxin>=25?(.5+.5*Math.sin(clock*TAU2*1.6)):0};}
 function trail(e){
  if(phase!==3||!autoAI||attack||cycle.mode!=='retreat'||Math.hypot(e.vx||0,e.vy||0)<12||clock<trailAt)return;
@@ -3208,89 +5255,222 @@ function updateAdaptiveHorde(dt){
 function bossDangerActive(){
   return finalBossAlive()&&telegraphs.some(tg=>tg.life>0&&tg.owner&&tg.owner.finalBoss&&!['acidZone','nullZone','omegaPool'].includes(tg.kind));
 }
-// R04: mid-boss reference is owned by this run's stage flow; no extra full-enemy scan on each spawn.
-function stage5MidBossLiveV633(){
-  const e=stageFlowV526?.stage5MidBossV633;
-  return (meta.stage||1)===5&&!!(e&&!e.dead&&e.hp>0);
+
+// Only live ordinary births consume this budget. Assaults and major encounters
+// retain their own counts and may occur alongside the ordinary schedule.
+const GP01_SPAWN_BEATS_V658=Object.freeze([
+ [840,270],[900,360],[970,460],[1120,550],[1380,690],[1640,820]
+].map(([units,rosterUnits],i)=>({end:(i+1)*150,seconds:150,units,rosterUnits})));
+const GP01_BASE_BIRTHS=GP01_SPAWN_BEATS_V658.reduce((sum,beat)=>sum+beat.units,0);
+const GP01_ROSTER_BIRTHS=GP01_SPAWN_BEATS_V658.reduce((sum,beat)=>sum+beat.rosterUnits,0);
+const GP01_START_BIRTHS=12;
+const ORDINARY_PACK_SECONDS=1.2;
+const LEGACY_ORDINARY_BIRTHS=1545;
+let gp01OrdinaryBeatCountsV658=Array(GP01_SPAWN_BEATS_V658.length).fill(0);
+function legacyOrdinaryStageTarget(stage=meta.stage||1){
+ const s=Math.max(1,Math.min(99,Math.trunc(Number(stage)||1)));
+ // Use the new opening-stage floor, retaining existing higher-stage targets above it.
+ if(s<=19)return LEGACY_ORDINARY_BIRTHS;
+ const inherited=s<=40?1600+(s-20)*45:Math.min(3200,2500+(s-40)*12);
+ return Math.max(LEGACY_ORDINARY_BIRTHS,inherited);
 }
-// R06: fixed stage-5 pressure beats. No player-HP/KPS/FPS or enemy-count feedback.
-// A pressure beat adds at most one ordinary monster per existing pack, never a new pack.
-function r06Stage5PressureBeatV1(sec=t,stage=meta.stage||1){
-  if(stage!==5||sec<150||sec>=597)return 'normal';
-  if(sec>=210&&sec<267)return 'flank';
-  if(sec>=345&&sec<417)return 'crossfire';
-  if(sec>=525&&sec<575)return 'lastPush';
-  return 'recover';
+function gp01OrdinaryStageTargetV658(stage=meta.stage||1,rosterOnly=false){
+ const additional=legacyOrdinaryStageTarget(stage)-LEGACY_ORDINARY_BIRTHS;
+ return rosterOnly?GP01_ROSTER_BIRTHS+additional:GP01_BASE_BIRTHS+2*additional;
 }
-// R06 40%: pressure respects the same encounter-safe gates as stage-5 formations.
-// Do not stack a pressure peak onto a tactical wave, boss entry, or director rest.
-function r06Stage5PressureAllowedV2(sec=t){
-  const beat=r06Stage5PressureBeatV1(sec);
-  if(beat==='normal'||beat==='recover')return false;
-  if(sec>=stageSpecV526().finalAt-3||Math.abs(sec-420)<5||Math.abs(sec-510)<5)return false;
-  return !stage5MidBossLiveV633()&&!finalBossAlive()&&
-    !tacticalWave&&waveBreather<=0&&!majorArrivalCue&&!bossArrivalCue&&
-    !stageFlowV526?.closing&&!extractionMode&&directorLock<=0;
+function gp01SpawnBeatIndexV658(sec){
+ return GP01_SPAWN_BEATS_V658.findIndex(beat=>sec<beat.end);
 }
-function r06Stage5FormationCadenceV1(sec=t){
-  const beat=r06Stage5PressureBeatV1(sec);
-  return beat==='flank'||beat==='crossfire'||beat==='lastPush'?[9,12]:sec<210?[16,19]:[17,22];
+function gp01SpawnBeat(sec){
+ return GP01_SPAWN_BEATS_V658[gp01SpawnBeatIndexV658(sec)]||null;
 }
-function spawnRate(){
-  let base=t<35?(.94-t*.006):t<85?(.72-(t-35)*.0030):t<130?(.57-(t-85)*.0022):Math.max(.32,.47-(t-130)*.0016);
-  if(t>145)base*=.96;
-  if(powerScore()>18&&t>115)base*=.97;
-  // G04 50%: first-ever Stage 1 learning window; gently ease spawns, baseline by 75 s.
-  if((meta.stage||1)===1&&(meta.clears||0)===0&&t<75)base*=1+.10*(1-t/75);
-  // R04: B01 pressure carries through the 10-minute stage, except both boss entry buffers.
-  if((meta.stage||1)===5&&t>=45&&t<stageSpecV526().finalAt-3&&
-    !stage5MidBossLiveV633()&&
-    (t<stageSpecV526().midAt-3||t>=stageSpecV526().midAt+3)){
-    const stage5RateV633=t<90?.92:t<150?.88:t<210?.86:t<270?.83:.78;
-    base*=stage5RateV633;
+function gp01QuotaThroughV658(index,stage=meta.stage||1,rosterOnly=false){
+ const units=rosterOnly?'rosterUnits':'units';
+ const base=rosterOnly?GP01_ROSTER_BIRTHS:GP01_BASE_BIRTHS;
+ const reference=GP01_SPAWN_BEATS_V658.slice(0,index+1).reduce((sum,beat)=>sum+beat[units],0);
+ return Math.round(gp01OrdinaryStageTargetV658(stage,rosterOnly)*reference/base);
+}
+function gp01BeatQuotaV658(index,stage=meta.stage||1,rosterOnly=false){
+ if(index<0||index>=GP01_SPAWN_BEATS_V658.length)return 0;
+ return gp01QuotaThroughV658(index,stage,rosterOnly)-gp01QuotaThroughV658(index-1,stage,rosterOnly);
+}
+function gp01BirthsDueV658(seconds=t,stage=meta.stage||1){
+ if(seconds>=STAGE_FIGHT_SECONDS)return gp01OrdinaryStageTargetV658(stage);
+ const index=gp01SpawnBeatIndexV658(seconds),beat=GP01_SPAWN_BEATS_V658[index];
+ const initial=index===0?GP01_START_BIRTHS:0;
+ const slots=Math.ceil(beat.seconds/ORDINARY_PACK_SECONDS)-1;
+ const elapsed=seconds-(beat.end-beat.seconds);
+ const elapsedShare=clamp(Math.floor((elapsed+1e-7)/ORDINARY_PACK_SECONDS)/slots,0,1);
+ // Ease in before the opening roster fills out, then reach the same first-beat quota.
+ const progress=index===0?elapsedShare*(.72+.28*elapsedShare):elapsedShare;
+ const gradual=gp01BeatQuotaV658(index,stage)-initial;
+ return gp01QuotaThroughV658(index-1,stage)+initial+Math.round(gradual*progress);
+}
+const ORDINARY_BIRTH_XP=Object.freeze([.76,.73,.79,1.10,.97,.94]);
+const TITAN_STAGE_KILL_XP=Object.freeze([.80,.84,.72,.33,.63,.48]);
+function ordinaryExperienceScale(stage=meta.stage||1,beat=gp01SpawnBeatIndexV658(t)){
+ // Increased headcount must not raise the first level's kill requirement.
+ const share=LEGACY_ORDINARY_BIRTHS/gp01OrdinaryStageTargetV658(stage,true);
+ if(stageSpecV526(stage).boss){
+  // Opening kills carry more value while the mixed roster is hardest on a new build.
+  const index=t>=STAGE_FIGHT_SECONDS?TITAN_STAGE_KILL_XP.length-1:gp01SpawnBeatIndexV658(t);
+  return share*(t<60?1.60:TITAN_STAGE_KILL_XP[index]);
+ }
+ return share*ORDINARY_BIRTH_XP[clamp(beat,0,ORDINARY_BIRTH_XP.length-1)];
+}
+function gp01SpawnRateV657(sec=t,stage=meta.stage||1){
+ const index=gp01SpawnBeatIndexV658(sec),beat=GP01_SPAWN_BEATS_V658[index];
+ if(!beat)return Infinity;
+ const quota=gp01BeatQuotaV658(index,stage)-(index===0?GP01_START_BIRTHS:0);
+ return beat.seconds/Math.max(1,quota);
+}
+function spawnOrdinaryOnSchedule(dt,opening=false){
+ if(t>=STAGE_FIGHT_SECONDS)return 0;
+ spawnAcc=Math.max(0,spawnAcc-dt);
+ if(spawnAcc>1e-7)return 0;
+ const index=gp01SpawnBeatIndexV658(t);
+ const used=gp01OrdinaryBeatCountsV658.reduce((sum,count)=>sum+count,0);
+ const due=gp01BirthsDueV658()-used;
+ if(due<=0)return 0;
+ const slots=Math.ceil(GP01_SPAWN_BEATS_V658[index].seconds/ORDINARY_PACK_SECONDS)-1;
+ const peakRate=index===0?1.28:1;
+ const quota=gp01BeatQuotaV658(index),rosterQuota=gp01BeatQuotaV658(index,meta.stage||1,true);
+ const batch=opening?GP01_START_BIRTHS:Math.ceil(peakRate*quota/slots)+2;
+ const request=Math.min(due,batch);
+ const made=spawnHordePack(request,index,quota,rosterQuota);
+ gp01OrdinaryBeatCountsV658[index]+=made;
+ if(made<request)spawnAcc=.15;
+ return made;
+}
+function spawnHordePack(count,beat,quota,rosterQuota){
+ const active=stageEnemyTypesAt();
+ const meleeWeights=ordinaryWeights(active.filter(type=>type==='crawler'||type==='runner'));
+ const first=gp01OrdinaryBeatCountsV658[beat];
+ let made=0;
+ for(let i=0;i<count;i++){
+  // Spread the previous roster quota across the beat. Extra slots use basic melee.
+  const birth=first+made;
+  const fullRoster=Math.floor((birth+1)*rosterQuota/quota)>Math.floor(birth*rosterQuota/quota);
+  const unseen=fullRoster&&active.find(type=>!stageFlowV526.ordinaryTypesSeen?.has(type)&&ordinaryTypeReady(type));
+  const type=unseen||(fullRoster?enemyType():weightedEnemyPick(meleeWeights));
+  let e=spawnEnemy(type,false,null,false,true);
+  if((!e||e.dead)&&type!=='crawler'&&type!=='runner')e=spawnEnemy(weightedEnemyPick(meleeWeights),false,null,false,true);
+  if(!e||e.dead)continue;
+  e.spawnFx=.18;
+  e.ordinaryBirthBeat=beat;
+  made++;
+ }
+ return made;
+}
+
+const CAMERA_BIRTH_CELL=22;
+const cameraBirthRoutes=new Map();
+let cameraBirthNextSide=0;
+
+function cameraBirthClear(x,y,r){
+ if(x<r+2||y<r+2||x>WORLD_W-r-2||y>WORLD_H-r-2)return false;
+ return campaignActiveV567&&mapNavV562
+  ?mapCircleClearV562(x,y,r)
+  :terrainBodyClearV505({x,y},r);
+}
+
+// Reuse nearby routes when an entrance needs an obstacle detour.
+function cameraBirthRouteField(radius){
+ const geometry=campaignActiveV567&&mapNavV562||terrainNodes;
+ const saved=cameraBirthRoutes.get(radius);
+ if(saved?.geometry===geometry&&Math.hypot(saved.x-player.x,saved.y-player.y)<62&&
+    !terrainHitV418(saved.x,saved.y,player.x,player.y,0))return saved;
+ const size=CAMERA_BIRTH_CELL,cols=Math.ceil(WORLD_W/size),rows=Math.ceil(WORLD_H/size);
+ const state=new Uint8Array(cols*rows),reachable=new Uint8Array(state.length),queue=new Int32Array(state.length);
+ const point=k=>({x:(k%cols+.5)*size,y:((k/cols|0)+.5)*size});
+ const clear=k=>{
+  if(!state[k]){
+   const p=point(k);
+   state[k]=cameraBirthClear(p.x,p.y,radius)?1:2;
   }
-  base/=Math.sqrt(Math.max(.80,hordeTempo));
-  base/=Math.min(1.06,1+Math.max(0,meta.stage-1)*.008);
-  // V634: Low health never delays the horde.
-  return Math.max(.28,base);
+  return state[k]===1;
+ };
+ let read=0,write=0;
+ const cx=Math.floor(player.x/size),cy=Math.floor(player.y/size);
+ for(let y=Math.max(0,cy-1);y<=Math.min(rows-1,cy+1);y++)for(let x=Math.max(0,cx-1);x<=Math.min(cols-1,cx+1);x++){
+  const k=y*cols+x;
+  if(!clear(k))continue;
+  const p=point(k);
+  if(terrainHitV418(p.x,p.y,player.x,player.y,0))continue;
+  reachable[k]=1;
+  queue[write++]=k;
+ }
+ while(read<write){
+  const k=queue[read++],x=k%cols,y=k/cols|0,p=point(k);
+  for(const next of [x>0?k-1:-1,x+1<cols?k+1:-1,y>0?k-cols:-1,y+1<rows?k+cols:-1]){
+   if(next<0||reachable[next]||!clear(next))continue;
+   const q=point(next);
+   if(terrainHitV418(p.x,p.y,q.x,q.y,radius))continue;
+   reachable[next]=1;
+   queue[write++]=next;
+  }
+ }
+ const field={geometry,cols,rows,reachable,point,x:player.x,y:player.y};
+ cameraBirthRoutes.set(radius,field);
+ return field;
 }
-function hordeBatchSize(){
-  let n=t<58?1:t<112?2:t<168?3:4;
-  if(powerScore()>=18&&t>165)n++;if(frenzy>0&&t>150)n++;if(finalBossAlive())n=Math.min(n,2);
-  // R06: intermittent stage-5 spikes give weak and strong builds the same fixed schedule.
-  // Never create more than the existing five-unit batch maximum.
-  if(r06Stage5PressureAllowedV2(t))n++;
-  return clamp(n,1,5)|0;
+function cameraBirthCanLink(point,radius){
+ const clearance=radius<=9?9:14,field=cameraBirthRouteField(clearance);
+ const size=CAMERA_BIRTH_CELL,cx=Math.floor(point.x/size),cy=Math.floor(point.y/size);
+ for(let y=Math.max(0,cy-1);y<=Math.min(field.rows-1,cy+1);y++)for(let x=Math.max(0,cx-1);x<=Math.min(field.cols-1,cx+1);x++){
+  const k=y*field.cols+x;
+  if(!field.reachable[k])continue;
+  const q=field.point(k);
+  if(!terrainHitV418(point.x,point.y,q.x,q.y,radius))return true;
+ }
+ return false;
 }
-let stage5FormationNextV633=-1,stage5FormationClockV633=-1;
-function spawnHordePack(room){
-  let count=Math.min(Math.max(0,room|0),hordeBatchSize());if(count<=0)return 0;
-  // A new run resets the formation timer; no persistence or save-key changes.
-  if(t+.1<stage5FormationClockV633)stage5FormationNextV633=-1;
-  stage5FormationClockV633=t;
-  // STAGE05-B01 80%: keep formation separate from existing waves, majors and boss prelude.
-  const stage5FormationV633=(meta.stage||1)===5&&t>=150&&t<stageSpecV526().finalAt-3&&
-    (t<stageSpecV526().midAt-3||t>=stageSpecV526().midAt+3)&&
-    !stage5MidBossLiveV633()&&
-    count>=2&&!finalBossAlive()&&
-    !tacticalWave&&waveBreather<=0&&!majorArrivalCue&&!bossArrivalCue&&!stageFlowV526?.closing&&
-    !extractionMode&&directorLock<=0&&
-    // R06 70%: do not spawn a support/ranged formation inside the 420/510s elite entry buffer.
-    Math.abs(t-420)>=5&&Math.abs(t-510)>=5&&
-    t>=stage5FormationNextV633;
-  if(stage5FormationV633){const cadence=r06Stage5FormationCadenceV1(t);stage5FormationNextV633=t+rand(cadence[0],cadence[1]);}
-  const side=Math.random()*4|0,m=28,vr=cameraRect(m),anchorX=rand(vr.l+20,vr.r-20),anchorY=rand(vr.t+40,vr.b-40),span=22+count*7;
-  const common=Math.random()<.72?(Math.random()<(t<80?.70:.58)?'crawler':'runner'):null;let made=0;
-  for(let i=0;i<count;i++){
-    let type=stage5FormationV633?(i===0?'warden':i===1&&count>=3&&t>=168?'spitter':'runner'):(common&&i<count-1)?common:enemyType();
-    let e=spawnEnemy(type),off=(i-(count-1)/2)*span/count+rand(-7,7);
-    // STAGE05-B01 70%: existing runners flank opposite the support unit; zero extra spawns.
-    const slotSideV633=stage5FormationV633&&type==='runner'?(side+2)%4:side;
-    if(slotSideV633===0){e.x=clamp(anchorX+off,16,WORLD_W-16);e.y=clamp(vr.t-rand(0,18),16,WORLD_H-16)}
-    else if(slotSideV633===1){e.x=clamp(vr.r+rand(0,18),16,WORLD_W-16);e.y=clamp(anchorY+off,16,WORLD_H-16)}
-    else if(slotSideV633===2){e.x=clamp(anchorX+off,16,WORLD_W-16);e.y=clamp(vr.b+rand(0,18),16,WORLD_H-16)}
-    else{e.x=clamp(vr.l-rand(0,18),16,WORLD_W-16);e.y=clamp(anchorY+off,16,WORLD_H-16)}e.spawnFx=.18;made++;}
-  return made;
+function cameraBirthPoint(e){
+ const view=cameraRect(),radius=e.r+1;
+ const margin=Math.ceil(enemyDrawSize(e)*.60)+3;
+ const extraDepth=Math.round(clamp(Math.min(W,H)*.16,48,100));
+ const sides=[
+  {edge:view.l,wall:0,sign:-1,start:view.t,end:view.b,horizontal:true},
+  {edge:view.r,wall:WORLD_W,sign:1,start:view.t,end:view.b,horizontal:true},
+  {edge:view.t,wall:0,sign:-1,start:view.l,end:view.r,horizontal:false},
+  {edge:view.b,wall:WORLD_H,sign:1,start:view.l,end:view.r,horizontal:false}
+ ];
+ // A blocked entrance yields this birth to the next available side.
+ for(let offset=0;offset<sides.length;offset++){
+  const index=(cameraBirthNextSide+offset)%sides.length;
+  const point=cameraBirthOnSide(sides[index],radius,margin,extraDepth);
+  if(!point)continue;
+  cameraBirthNextSide=(index+1)%sides.length;
+  return point;
+ }
+ return null;
+}
+
+function cameraBirthOnSide(side,radius,margin,extraDepth){
+ const padding=radius+2,available=(side.wall-side.edge)*side.sign-padding;
+ if(available<margin)return null;
+ const lo=Math.max(padding,side.start),hi=Math.min((side.horizontal?WORLD_H:WORLD_W)-padding,side.end);
+ if(hi<lo)return null;
+ const aligned=clamp((side.horizontal?player.y:player.x)+rand(-54,54),lo,hi);
+ const maxDepth=Math.min(available,margin+extraDepth);
+ const step=Math.max(16,Math.min(26,(hi-lo)/17));
+ const samples=[aligned];
+ for(let delta=step;delta<=hi-lo+step;delta+=step){
+  if(aligned-delta>=lo)samples.push(aligned-delta);
+  if(aligned+delta<=hi)samples.push(aligned+delta);
+ }
+ const detours=[];
+ const depths=new Set([margin+Math.min(rand(0,9),maxDepth-margin),Math.min(margin+24,maxDepth),Math.min(margin+50,maxDepth),maxDepth]);
+ for(const depth of depths){
+  const across=side.edge+side.sign*depth;
+  for(const along of samples){
+   const point=side.horizontal?{x:across,y:along}:{x:along,y:across};
+   if(!cameraBirthClear(point.x,point.y,radius))continue;
+   if(!terrainHitV418(point.x,point.y,player.x,player.y,radius))return point;
+   detours.push(point);
+  }
+ }
+ return detours.find(point=>cameraBirthCanLink(point,radius))||null;
 }
 
 function pointSegmentDistance(px,py,x1,y1,x2,y2){
@@ -3557,7 +5737,7 @@ function telemetryMultiEvoBias(){const p=telemetryEvoProfile();if(p.n<6)return 0
 function attackTempoMul(){
   let m=1-Math.max(0,genes.haste||0)*.040-Math.max(0,genes.phase||0)*.012;
   if(synergy.overdrive)m*=.88;m*=evoResonanceTempoMul()*triadTempoMul();
-  return clamp(m,.58,1);
+  return Math.max(.58,clamp(m,.58,1)/(CORE_BASE_RUNTIME_V677.current().attackSpeed/100));
 }
 function coreDamageBoost(){
   return (1+Math.max(0,genes.core||0)*.05)*(player.dmgMul||1);
@@ -3592,7 +5772,7 @@ function weaponStarFeature(kind,lv){
 }
 // V552: the largest circle contained in one unzoomed viewport, centered on the shooter.
 // CSS world units only: camera zoom, preferred zoom and DPR never increase this limit.
-function playerBasicRangeV552(){return Math.max(1,Math.min(W,H)*.5);}
+function playerBasicRangeV552(){return Math.max(1,Math.min(W,H)*.5*(CORE_BASE_RUNTIME_V677.current().range/100));}
 function withinBasicRangeV552(e,origin=player,range=playerBasicRangeV552()){
  const dx=e.x-origin.x,dy=e.y-origin.y;return dx*dx+dy*dy<=range*range+1e-7;
 }
@@ -3666,16 +5846,50 @@ function firePlayer(dt){
 function protectedByWarden(e){
   if(e.type==='warden')return null;
   let found=null;
-  enemyEachCandidateCircleV425(e.x,e.y,76,w=>{if(w.dead||w.type!=='warden')return;let rr=w.aura||62;if((w.x-e.x)**2+(w.y-e.y)**2<rr*rr){found=w;return false;}});
+  enemyEachCandidateCircleV425(e.x,e.y,76,w=>{if(w.dead||w.type!=='warden'||ordinaryBasicSelectedV698(w))return;let rr=w.aura||62;if((w.x-e.x)**2+(w.y-e.y)**2<rr*rr){found=w;return false;}});
   return found;
 }
-function hurtEnemyCoreV601(e,dmg,kind){if(!screenCombatTargetV637(e)||e.dead||e.arrivalInvuln)return;markEnemyHitV592(e,dmg);if(kind==='tail'&&state.tail>=5&&e.hp/Math.max(1,e.maxHp)<=(evoState.tail?.48:.34))dmg*=evoState.tail?1.76:1.26;if((kind==='arm'||kind==='artillery')&&state.arm>=3&&(e.elite||e.finalBoss))dmg*=1.05;const pairMul=weaponPairDamageMul(e,kind);dmg*=pairMul*triadDamageMul(kind)*organDamageMul(e,kind)*memoryDamageMul(kind)*evoDamageMul(e,kind);if((e.barrier||0)>0){let absorbed=Math.min(e.barrier,dmg);e.barrier-=absorbed;dmg-=absorbed;particles.push({kind:'shield',x:e.x,y:e.y,vx:0,vy:0,r:e.r+7,life:.13});if(e.barrier<=0){particles.push({kind:'shieldBreak',x:e.x,y:e.y,r:6,max:e.r+24,life:.30,maxLife:.30});hitStop=Math.max(hitStop,.009);}if(dmg<=.01)return;}if((e.exposed||0)>0)dmg*=1.35;else if(e.finalBoss)dmg*=.70;if(e.prism>0&&(kind==='arm'||kind==='artillery'))dmg*=.58;if(e.purify>0&&kind==='acid')dmg*=.68;if(frenzy>0)dmg*=1.20;if(e.nemesis){if(e.adaptKind==='arm'&&(kind==='arm'||kind==='artillery'))dmg*=.66;else if(e.adaptKind==='mouth'&&kind==='acid')dmg*=.66;else if(e.adaptKind==='tail'&&kind==='tail')dmg*=.66;else if(e.adaptKind==='core')dmg*=.86;}if(kind==='acid'&&hasOrgan('omegaBladder'))e.slow=Math.max(e.slow||0,1.45);if(kind==='acid'&&evoForm.mouth==='virulent')e.slow=Math.max(e.slow||0,2.0);if(e.eliteArmor)dmg*=1-e.eliteArmor;let guard=protectedByWarden(e);if(guard){dmg*=.62;particles.push({kind:'shield',x:e.x,y:e.y,vx:0,vy:0,r:e.r+5,life:.16});}if(!e.finalBoss&&e.staggerLock<=0){let resist=e.elite?1.75:(enemyCombatTypeV596(e.type)==='brute'||e.type==='warden'?1.45:1),gain=dmg*(kind==='leg'?1.42:kind==='tail'?1.30:kind==='wing'?.82:kind==='artillery'?1.12:kind==='acid'?.62:.76)/resist;e.stagger=(e.stagger||0)+gain;let threshold=e.elite?92:(enemyCombatTypeV596(e.type)==='brute'||e.type==='warden'?52:38);if(e.stagger>=threshold){e.stagger=0;e.staggerLock=e.elite?1.7:1.05;e.stunned=e.elite?.14:.26;discover('combat:stagger');particles.push({kind:'staggerRing',x:e.x,y:e.y,r:5,max:e.r+18,life:.28,maxLife:.28});hitStop=Math.max(hitStop,e.elite?.018:.012);}}let dealt=Math.min(Math.max(0,dmg),Math.max(0,e.hp));let bucket=kind==='spike'?'shell':kind==='spit'||kind==='acid'?'acid':kind==='tail'?'tail':kind==='wing'?'wing':kind==='leg'?'leg':kind==='core'?'core':'arm';runDamage[bucket]=(runDamage[bucket]||0)+dealt;
+const ORDINARY_HIT_SECONDS=.10, ORDINARY_HIT_RECOVERY=.25;
+function ordinaryHitReaction(e){
+ return e.ordinarySpawn&&!e.elite&&!e.midBoss&&!e.midRankV596&&!e.nemesis&&!e.finalBoss&&!e.zoneElite;
+}
+function hitBlinkAlpha(remaining,duration=.5,dim=.38){
+ return remaining>0&&Math.floor((duration-remaining)/.0625)%2===0?dim:1;
+}
+function enemyHitAlpha(e){
+ if(ordinaryHitReaction(e))return hitBlinkAlpha((e.hitFlashUntil??0)-t,ORDINARY_HIT_SECONDS);
+ return e.hit ? .97 : 1;
+}
+function enemyHitPaused(e,seconds=t){
+ return e.hitPauseUntil>seconds+1e-8;
+}
+function recordEnemyHitReaction(e){
+ if(!ordinaryHitReaction(e)){
+  e.hit=.11;
+  e.bodyKick=Math.max(e.bodyKick||0,.12);
+  return;
+ }
+ e.hit=ORDINARY_HIT_SECONDS;
+ if(t+1e-8>=(e.hitFlashUntil??0))e.hitFlashUntil=t+ORDINARY_HIT_SECONDS;
+ if(t+1e-8>=(e.hitPauseReady??0)){
+  e.hitPauseUntil=t+ORDINARY_HIT_SECONDS;
+  e.hitPauseReady=e.hitPauseUntil+ORDINARY_HIT_RECOVERY;
+ }
+}
+function hurtEnemyCoreV601(e,dmg,kind){if(!screenCombatTargetV637(e)||e.dead||e.arrivalInvuln)return;markEnemyHitV592(e,dmg);if(kind==='tail'&&state.tail>=5&&e.hp/Math.max(1,e.maxHp)<=(evoState.tail?.48:.34))dmg*=evoState.tail?1.76:1.26;if((kind==='arm'||kind==='artillery')&&state.arm>=3&&(e.elite||e.finalBoss))dmg*=1.05;const pairMul=weaponPairDamageMul(e,kind);dmg*=pairMul*triadDamageMul(kind)*organDamageMul(e,kind)*memoryDamageMul(kind)*evoDamageMul(e,kind);if((e.barrier||0)>0){let absorbed=Math.min(e.barrier,dmg);e.barrier-=absorbed;dmg-=absorbed;particles.push({kind:'shield',x:e.x,y:e.y,vx:0,vy:0,r:e.r+7,life:.13});if(e.barrier<=0){particles.push({kind:'shieldBreak',x:e.x,y:e.y,r:6,max:e.r+24,life:.30,maxLife:.30});hitStop=Math.max(hitStop,.009);}if(dmg<=.01)return;}if((e.exposed||0)>0)dmg*=1.35;else if(e.finalBoss)dmg*=.70;if(e.prism>0&&(kind==='arm'||kind==='artillery'))dmg*=.58;if(e.purify>0&&kind==='acid')dmg*=.68;if(frenzy>0)dmg*=1.20;if(e.nemesis){if(e.adaptKind==='arm'&&(kind==='arm'||kind==='artillery'))dmg*=.66;else if(e.adaptKind==='mouth'&&kind==='acid')dmg*=.66;else if(e.adaptKind==='tail'&&kind==='tail')dmg*=.66;else if(e.adaptKind==='core')dmg*=.86;}if(kind==='acid'&&hasOrgan('omegaBladder'))e.slow=Math.max(e.slow||0,1.45);if(kind==='acid'&&evoForm.mouth==='virulent')e.slow=Math.max(e.slow||0,2.0);if(e.eliteArmor)dmg*=1-e.eliteArmor;let guard=protectedByWarden(e);if(guard){dmg*=.62;particles.push({kind:'shield',x:e.x,y:e.y,vx:0,vy:0,r:e.r+5,life:.16});}if(!ordinaryHitReaction(e)&&!e.finalBoss&&e.staggerLock<=0){let resist=e.elite?1.75:(enemyCombatTypeV596(e.type)==='brute'||e.type==='warden'?1.45:1),gain=dmg*(kind==='leg'?1.42:kind==='tail'?1.30:kind==='wing'?.82:kind==='artillery'?1.12:kind==='acid'?.62:.76)/resist;e.stagger=(e.stagger||0)+gain;let threshold=e.elite?92:(enemyCombatTypeV596(e.type)==='brute'||e.type==='warden'?52:38);if(e.stagger>=threshold){e.stagger=0;e.staggerLock=e.elite?1.7:1.05;e.stunned=e.elite?.14:.26;discover('combat:stagger');particles.push({kind:'staggerRing',x:e.x,y:e.y,r:5,max:e.r+18,life:.28,maxLife:.28});hitStop=Math.max(hitStop,e.elite?.018:.012);}}let dealt=Math.min(Math.max(0,dmg),Math.max(0,e.hp));let bucket=kind==='spike'?'shell':kind==='spit'||kind==='acid'?'acid':kind==='tail'?'tail':kind==='wing'?'wing':kind==='leg'?'leg':kind==='core'?'core':'arm';runDamage[bucket]=(runDamage[bucket]||0)+dealt;
 const sourceWeaponR19=weaponHitSourceV612?.weapon;
-const damageTypeR19=kind==='arc'?'electric':sourceWeaponR19==='blade'?'blade':sourceWeaponR19==='gun'?'gun':
+const damageTypeR19=kind==='arc'?(electricDamageSideV647===0?'electricArm1':electricDamageSideV647===1?'electricArm2':'electric'):kind==='fieldPulse'?'redPulse':sourceWeaponR19==='blade'?'blade':sourceWeaponR19==='gun'?'gun':
  kind==='tail'?'tail':kind==='spike'?'shell':kind==='spit'||kind==='acid'?'acid':kind==='wing'?'wing':kind==='leg'?'leg':kind==='core'?'core':
- kind==='arm'||kind==='artillery'?(armItemModeV589()==='blades'?'blade':'gun'):'other';
+ kind==='arm'||kind==='artillery'?(armItemModeV589()==='blades'?'blade':'gun'):'source_'+String(kind||'unidentified').replace(/[^a-zA-Z0-9_]/g,'_').slice(0,40);
 runDamageDetailR19[damageTypeR19]=(runDamageDetailR19[damageTypeR19]||0)+dealt;
-e.hp-=dmg;bioHitV435(e);e.hit=.11;e.bodyKick=Math.max(e.bodyKick||0,.12);e.lastHitKind=kind;if(kind==='acid')e.corrosion=Math.max(e.corrosion||0,.48);else if(kind==='tail'||kind==='wing')e.cutMark=Math.max(e.cutMark||0,.34);else if(kind==='arm'||kind==='artillery')e.puncture=Math.max(e.puncture||0,.24);else if(kind==='core'||kind==='leg')e.coreShock=Math.max(e.coreShock||0,.30);e.deathA=Math.atan2(e.y-player.y,e.x-player.x);let heavy=(e.exposed||0)>0||(kind==='artillery'&&fusion.sunLance)||(kind==='tail'&&fusion.redReaper)||(kind==='acid'&&fusion.plagueVortex)||(kind==='wing'&&evoState.wing)||(kind==='leg'&&evoState.leg);let ka=Math.atan2(e.y-player.y,e.x-player.x),kb=kind==='tail'?72:kind==='leg'?82:kind==='wing'?26:kind==='arm'||kind==='artillery'?42:kind==='acid'?18:28;if(e.finalBoss)kb*=.12;else if(e.elite)kb*=.32;e.kx=(e.kx||0)+Math.cos(ka)*kb;e.ky=(e.ky||0)+Math.sin(ka)*kb;if((heavy||e.elite||e.finalBoss)&&hitStop<=0)hitStop=Math.max(hitStop,e.finalBoss?.032:e.elite?.024:.018);if(heavy||e.elite||e.finalBoss){cameraKickX-=Math.cos(ka)*(e.finalBoss?1.8:e.elite?2.6:3.4);cameraKickY-=Math.sin(ka)*(e.finalBoss?1.8:e.elite?2.6:3.4);}impactPulse=Math.max(impactPulse,heavy?.8:.38);const clarity=combatClarityLevel();if(feedbackCfg().damageNumbers!==false&&(heavy||e.elite||e.finalBoss||clarity===0||Math.random()<(clarity===1?.13:.055)))damageTexts.push({x:e.x+rand(-6,6),y:e.y-8,v:heavy?-30:-22,life:heavy?.72:.55,text:Math.round(dmg),kind,heavy});const hitFx=heavy||e.elite||e.finalBoss||clarity===0||Math.random()<(clarity===1?.20:.07);if(hitFx){particles.push({kind:'impact',x:e.x,y:e.y,vx:0,vy:0,r:heavy?7:4,max:heavy?23:14,life:heavy?.18:.12,maxLife:heavy?.18:.12,color:kind});particles.push({kind:'weaponHit',x:e.x,y:e.y,vx:0,vy:0,r:2,max:heavy?24:16,life:heavy?.20:.14,maxLife:heavy?.20:.14,color:kind,a:Math.atan2(e.y-player.y,e.x-player.x)});for(let i=0;i<(kind==='tail'?(clarity?2:5):(clarity?1:3));i++)particles.push({kind:kind==='acid'?'acid':kind==='tail'?'ember':'spark',x:e.x+rand(-4,4),y:e.y+rand(-4,4),vx:rand(-48,48),vy:rand(-48,48),r:kind==='tail'?rand(1.6,3.6):rand(1.3,2.8),life:rand(.16,.34)});}if(pairMul>1.01){const pk=weaponPairProcKey(e,kind);if(pk)spawnPairSyncVfx(e,pk,kind);}if(e.finalBoss&&evoCount()>=2){let next=e._evoHitFxAt||0;if(t>=next){e._evoHitFxAt=t+(evoCount()>=3?.085:.15);const c=activeEvoColorForKind(kind);particles.push({kind:'phaseRing',x:e.x,y:e.y,r:4,max:e.r+(evoCount()>=3?34:23),life:evoCount()>=3?.26:.20,maxLife:evoCount()>=3?.26:.20,color:c});if(evoCount()>=3&&perfMode<2){for(let i=0;i<3;i++)particles.push({kind:'evolutionShard',x:e.x+rand(-e.r*.4,e.r*.4),y:e.y+rand(-e.r*.4,e.r*.4),vx:rand(-70,70),vy:rand(-70,70),r:rand(1.4,3.5),life:rand(.18,.42),color:c});}impactPulse=Math.max(impactPulse,evoCount()>=3?.72:.48);}}if(e.hp<=0)killEnemy(e)}
+e.hp-=dmg;bioHitV435(e);recordEnemyHitReaction(e);e.lastHitKind=kind;if(kind==='acid')e.corrosion=Math.max(e.corrosion||0,.48);else if(kind==='tail'||kind==='wing')e.cutMark=Math.max(e.cutMark||0,.34);else if(kind==='arm'||kind==='artillery')e.puncture=Math.max(e.puncture||0,.24);else if(kind==='core'||kind==='leg')e.coreShock=Math.max(e.coreShock||0,.30);e.deathA=Math.atan2(e.y-player.y,e.x-player.x);let heavy=(e.exposed||0)>0||(kind==='artillery'&&fusion.sunLance)||(kind==='tail'&&fusion.redReaper)||(kind==='acid'&&fusion.plagueVortex)||(kind==='wing'&&evoState.wing)||(kind==='leg'&&evoState.leg);const ka=e.deathA;
+if(!ordinaryHitReaction(e)){
+ let kb=kind==='tail'?72:kind==='leg'?82:kind==='wing'?26:kind==='arm'||kind==='artillery'?42:kind==='acid'?18:28;
+ if(e.finalBoss)kb*=.12;
+ else if(e.elite)kb*=.32;
+ e.kx=(e.kx||0)+Math.cos(ka)*kb;e.ky=(e.ky||0)+Math.sin(ka)*kb;
+}
+if((heavy||e.elite||e.finalBoss)&&hitStop<=0)hitStop=Math.max(hitStop,e.finalBoss?.032:e.elite?.024:.018);if(heavy||e.elite||e.finalBoss){cameraKickX-=Math.cos(ka)*(e.finalBoss?1.8:e.elite?2.6:3.4);cameraKickY-=Math.sin(ka)*(e.finalBoss?1.8:e.elite?2.6:3.4);}impactPulse=Math.max(impactPulse,heavy?.8:.38);const clarity=combatClarityLevel();if(feedbackCfg().damageNumbers!==false&&(heavy||e.elite||e.finalBoss||clarity===0||Math.random()<(clarity===1?.13:.055)))damageTexts.push({x:e.x+rand(-6,6),y:e.y-8,v:heavy?-30:-22,life:heavy?.72:.55,text:Math.round(dmg),kind,heavy});const hitFx=heavy||e.elite||e.finalBoss||clarity===0||Math.random()<(clarity===1?.20:.07);if(hitFx){particles.push({kind:'impact',x:e.x,y:e.y,vx:0,vy:0,r:heavy?7:4,max:heavy?23:14,life:heavy?.18:.12,maxLife:heavy?.18:.12,color:kind});particles.push({kind:'weaponHit',x:e.x,y:e.y,vx:0,vy:0,r:2,max:heavy?24:16,life:heavy?.20:.14,maxLife:heavy?.20:.14,color:kind,a:Math.atan2(e.y-player.y,e.x-player.x)});for(let i=0;i<(kind==='tail'?(clarity?2:5):(clarity?1:3));i++)particles.push({kind:kind==='acid'?'acid':kind==='tail'?'ember':'spark',x:e.x+rand(-4,4),y:e.y+rand(-4,4),vx:rand(-48,48),vy:rand(-48,48),r:kind==='tail'?rand(1.6,3.6):rand(1.3,2.8),life:rand(.16,.34)});}if(pairMul>1.01){const pk=weaponPairProcKey(e,kind);if(pk)spawnPairSyncVfx(e,pk,kind);}if(e.finalBoss&&evoCount()>=2){let next=e._evoHitFxAt||0;if(t>=next){e._evoHitFxAt=t+(evoCount()>=3?.085:.15);const c=activeEvoColorForKind(kind);particles.push({kind:'phaseRing',x:e.x,y:e.y,r:4,max:e.r+(evoCount()>=3?34:23),life:evoCount()>=3?.26:.20,maxLife:evoCount()>=3?.26:.20,color:c});if(evoCount()>=3&&perfMode<2){for(let i=0;i<3;i++)particles.push({kind:'evolutionShard',x:e.x+rand(-e.r*.4,e.r*.4),y:e.y+rand(-e.r*.4,e.r*.4),vx:rand(-70,70),vy:rand(-70,70),r:rand(1.4,3.5),life:rand(.18,.42),color:c});}impactPulse=Math.max(impactPulse,evoCount()>=3?.72:.48);}}if(e.hp<=0)killEnemy(e)}
 
 function hurtEnemy(e,dmg,kind){
   const bridge=window.EVOLVE_HIT_EVENTS;
@@ -3741,7 +5955,9 @@ function effectivePickup(){
   const normal=player.pickup+30*organPower('absorbCilia')+(activeOrganSet()?.id==='harvester'?20:0);
   // G04 80%: allow earlier growth pickups within reach; do not create XP or change later stages.
   const early=((meta.stage||1)<=5&&t>=0&&t<180)?10*Math.min(1,(180-t)/90):0;
-  return normal+early;
+  // GP13-050: ease nearby XP recovery in stages 1-10 without global magnet or blast collection.
+  const gp13NearbyPickupV671=(meta.stage||1)<=10?12:0;
+  return normal+early+gp13NearbyPickupV671;
 }
 function organDamageMul(e,kind){
   let m=1,set=activeOrganSet();
@@ -3775,8 +5991,13 @@ function equipOrgan(o){
 }
 function armChoiceInput(ms=220){choiceInputReadyAt=performance.now()+ms}
 function choiceInputReady(){return performance.now()>=choiceInputReadyAt}
+let gp14RewardRunEpoch=0; // GP14-070: invalidate delayed reward chains on reset/home.
+function rewardCardTapReadyGP14(b,wrap){
+  // GP14-050: block double tap, stale removed cards, end-state, and overlapping level-up.
+  return !ended&&rewardChoosing&&!choosing&&choiceInputReady()&&!b.disabled&&Array.prototype.includes.call(wrap.children,b);
+}
 function showOrganChoice(source){
-  if(ended)return;
+  if(ended||(typeof running==='boolean'&&!running))return;
   rewardChoosing=true;armChoiceInput(240);
   $('rewardTitle').textContent='BIO-ORGAN IMPLANT';
   $('rewardSource').textContent=(source||'ELITE')+' · EQUIP OR REPLACE';
@@ -3806,7 +6027,7 @@ function showOrganChoice(source){
     const old=organSlots[o.slot],b=document.createElement('button');b.type='button';b.className='rewardCard organCard '+o.slot;
     let ri=ORGAN_RARITY[o.rarity]||ORGAN_RARITY.common;b.classList.add(o.rarity||'common');
     b.innerHTML=`<div class="rewardIcon">${o.icon}</div><div class="organRarity ${o.rarity}">${ri.name} ×${o.power.toFixed(2)}</div><div class="rewardTitle">${o.name}</div><div class="rewardTag">${old?'REPLACE · '+old.name:o.tag}</div>`;
-    b.onclick=()=>{if(!choiceInputReady())return;equipOrgan(o);rewardChoosing=false;$('rewardOverlay').style.display='none';$('rewardTitle').textContent='CORE ABSORPTION';addXP(0);combatGrace(.55);const finalSource=/BIO TITAN|FROST TITAN|ABERRANT TITAN|PYRE TITAN|ORIGIN COLOSSUS|ABYSS MATRIARCH/.test(String(source));if(finalSource)setTimeout(()=>spawnBreachGate(),260);};
+    b.onclick=()=>{if(!rewardCardTapReadyGP14(b,wrap))return;b.disabled=true;equipOrgan(o);rewardChoosing=false;$('rewardOverlay').style.display='none';$('rewardTitle').textContent='CORE ABSORPTION';addXP(0);combatGrace(.55);const finalSource=/BIO TITAN|FROST TITAN|ABERRANT TITAN|PYRE TITAN|ORIGIN COLOSSUS|ABYSS MATRIARCH/.test(String(source));if(finalSource){const epoch=typeof gp14RewardRunEpoch==='number'?gp14RewardRunEpoch:0;setTimeout(()=>{if(!ended&&(typeof running!=='boolean'||running)&&(typeof gp14RewardRunEpoch!=='number'||gp14RewardRunEpoch===epoch))spawnBreachGate()},260);}};
     wrap.appendChild(b);
   }
   $('rewardOverlay').style.display='flex';
@@ -3824,14 +6045,14 @@ const bossRewardPool=[
  {icon:'◎',role:'ECONOMY',title:'CORE HARVEST',desc:'Extracts DNA and recombination resources from elite cores.',tag:'+18 DNA · +1 REROLL',apply(){dnaTotal+=18;rerolls=Math.min(5,rerolls+1);addXP(player.xpNeed*.35);}}
 ];
 function showCoreReward(source){
-  if(ended)return;
+  if(ended||(typeof running==='boolean'&&!running))return;
   rewardChoosing=true;bossRewardsTaken++;armChoiceInput(240);
   $('rewardTitle').textContent='CORE ABSORPTION';$('rewardSource').textContent=(source||'ELITE')+' · CHOOSE ONE CORE';
   let pool=[...bossRewardPool].sort(()=>Math.random()-.5),picks=pool.slice(0,3),wrap=$('rewardCards');wrap.innerHTML='';
   for(const r of picks){
     let b=document.createElement('button');b.type='button';b.className='rewardCard';
     b.innerHTML=`<div class="rewardIcon">${r.icon}</div><div class="rewardRole ${(r.role||'').toLowerCase()}">${r.role||'CORE'}</div><div class="rewardTitle">${r.title}</div><div class="rewardTag">${r.tag}</div>`;
-    b.onclick=()=>{if(!choiceInputReady())return;r.apply();checkSynergies();rewardChoosing=false;$('rewardOverlay').style.display='none';updateHUD();flash('ABSORBED · '+r.title,850);cameraShake=6;beep(760,.1,'triangle',.04);combatGrace(.55);addXP(0);last=performance.now();};
+    b.onclick=()=>{if(!rewardCardTapReadyGP14(b,wrap))return;b.disabled=true;r.apply();checkSynergies();rewardChoosing=false;$('rewardOverlay').style.display='none';updateHUD();flash('ABSORBED · '+r.title,850);cameraShake=6;beep(760,.1,'triangle',.04);combatGrace(.55);addXP(0);last=performance.now();};
     wrap.appendChild(b);
   }
   $('rewardOverlay').style.display='flex';beep(520,.08,'triangle',.03);setTimeout(()=>beep(720,.1,'triangle',.03),80);
@@ -3865,7 +6086,7 @@ function showGenomeAnomaly(){
     let b=document.createElement('button');b.type='button';b.className='rewardCard';
     b.style.borderColor='#c665ff';b.style.background='linear-gradient(180deg,#201026ee,#08090dee)';
     b.innerHTML=`<div class="rewardIcon" style="border-color:#d480ff88;box-shadow:0 0 18px #c34cff35;background:radial-gradient(circle,#321242,#100814 70%)">${r.icon}</div><div class="rewardTitle">${r.title}</div><div class="rewardDesc">${r.desc}</div><div class="rewardTag">${r.tag}</div>`;
-    b.onclick=()=>{if(!choiceInputReady())return;r.apply();discover('anomaly:'+r.title);rewardChoosing=false;$('rewardOverlay').style.display='none';$('rewardTitle').textContent='CORE ABSORPTION';updateSynergyBadge();updateHUD(true);announceEncounter('GENOME ANOMALY',r.title);flash('UNSTABLE EVOLUTION · '+r.title,1250);cameraShake=8;beep(860,.1,'triangle',.04);combatGrace(.55);};
+    b.onclick=()=>{if(!rewardCardTapReadyGP14(b,wrap))return;b.disabled=true;r.apply();discover('anomaly:'+r.title);rewardChoosing=false;$('rewardOverlay').style.display='none';$('rewardTitle').textContent='CORE ABSORPTION';updateSynergyBadge();updateHUD(true);announceEncounter('GENOME ANOMALY',r.title);flash('UNSTABLE EVOLUTION · '+r.title,1250);cameraShake=8;beep(860,.1,'triangle',.04);combatGrace(.55);};
     wrap.appendChild(b);
   }
   $('rewardOverlay').style.display='flex';announceEncounter('GENOME ANOMALY','UNSTABLE MUTATION');beep(430,.13,'sawtooth',.03);
@@ -3919,8 +6140,61 @@ function triggerHordeRupture(e){
   let hits=0;enemyEachCandidateCircleV425(e.x,e.y,radius+40,x=>{if(x===e||x.dead||x.finalBoss||x.elite)return;if((x.x-e.x)**2+(x.y-e.y)**2<(radius+x.r)**2){hurtEnemy(x,damage,'core');hits++;}});
   if(hits){particles.push({kind:'breakRing',x:e.x,y:e.y,r:8,max:radius,life:.30,maxLife:.30});cameraShake=Math.max(cameraShake,4);}
 }
+/* GP07 MOMENTUM V664 BEGIN — visual-only, reversible; no combat stat updates. */
+const gp07MomentumV664={stage:0,lastKills:-1,lastKillAt:-99,lastDisplayAt:-99,lastTier:0,shown:0,qaSeq:0,qaEvents:[],buckets:[{second:-999,count:0},{second:-999,count:0},{second:-999,count:0}]};
+function gp07OrdinaryKillV664(e){
+  const stage=meta.stage||1;
+  if(stage<1||stage>5||!running||ended||paused||choosing||rewardChoosing||!e||e.finalBoss||e.elite||e.zoneElite||e.g01FinalUnit||e.venomDebugV537)return;
+  const m=gp07MomentumV664;
+  if(!Number.isFinite(t)||t<0)return;
+  // This is a three-whole-second rolling display counter, not a buff or a KPS balancer.
+  if(m.stage!==stage||t<m.lastKillAt||kills<=m.lastKills){
+    m.stage=stage;m.lastKills=-1;m.lastKillAt=-99;m.lastDisplayAt=-99;m.lastTier=0;
+    for(const b of m.buckets){b.second=-999;b.count=0;}
+  }
+  if(t-m.lastKillAt>=3)m.lastTier=0;
+  const second=Math.floor(t),bucket=m.buckets[second%3];
+  if(bucket.second!==second){bucket.second=second;bucket.count=0;}
+  bucket.count++;
+  let recent=0;
+  for(const b of m.buckets){if(b.second<=second&&second-b.second<3)recent+=b.count;}
+  const tier=recent>=36?3:recent>=18?2:recent>=8?1:0;
+  m.lastKillAt=t;m.lastKills=kills;
+  // Rapid tier promotion within the SAME 3s streak upgrades one text in place.
+  // The old 2.8s gate suppressed nearly every 18/36-kill tier in a fast streak.
+  const promoting=m.lastTier>0&&tier>m.lastTier&&m.lastDisplayAt>=0&&t-m.lastDisplayAt<2.8;
+  if(tier<=m.lastTier||(!promoting&&t-m.lastDisplayAt<2.8))return;
+  const cfg=feedbackCfg();
+  if(cfg.reducedMotion||cfg.damageNumbers===false||perfMode>=2||(cfg.graphics==='eco'&&enemies.length>90)||(!promoting&&damageTexts.length>=60))return;
+  const words=['','SURGE','RAMPAGE','ONSLAUGHT'];
+  const caption=recent+' KILLS · '+words[tier];
+  if(promoting){
+    let found=false;
+    // Existing text can be updated, not duplicated. Avoid allocating another FX.
+    for(let i=damageTexts.length-1;i>=0;i--){
+      const item=damageTexts[i];
+      if(item&&item.gp07MomentumV664===true&&item.life>0){
+        item.text=caption;item.life=Math.max(item.life,.64);found=true;break;
+      }
+    }
+    if(!found)return;
+  }else{
+    damageTexts.push({x:player.x,y:player.y-44,v:-22,life:.88,text:caption,kind:'arm',heavy:true,gp07MomentumV664:true});
+  }
+  m.lastTier=tier;m.lastDisplayAt=t;m.shown++;
+  // QA-only bounded records: queued != rendered pixels.
+  if(typeof GP04_QA_ENABLED_V661!=='undefined'&&GP04_QA_ENABLED_V661){
+    m.qaSeq++;
+    if(m.qaEvents.length>=64)m.qaEvents.shift();
+    m.qaEvents.push({seq:m.qaSeq,kind:promoting?'gp07_momentum_promoted':'gp07_momentum_queued',stage,seconds:+t.toFixed(3),tier,recentKills:recent,
+      note:promoting?'Replaced pending damageText; not browser-rendered proof.':'Queued damageTexts; not browser-rendered proof.'});
+  }
+}
+/* GP07 MOMENTUM V664 END */
 function killEnemy(e){
-  if(e.dead)return;if(e.venomDebugV537){e.dead=true;VENOM_V537.onDeath(e);$('bossbar').style.display='none';flash('VENOM TEST FINISHED',800);return;}if(e.venomV537)VENOM_V537.onDeath(e);if(e.finalBoss){const p=safeBossResolutionPoint(e);e.x=p.x;e.y=p.y;e.vx=e.vy=e.kx=e.ky=0;e.burst=0;}const clarity=combatClarityLevel();if(killFxFrame!==simFrame){killFxFrame=simFrame;killFxCount=0;}const killFxAllowed=e.finalBoss||e.elite||killFxCount<(clarity>=2?5:clarity===1?9:16);if(!e.finalBoss&&!e.elite&&killFxAllowed)killFxCount++;if(e.finalBoss||e.elite||(killFxAllowed&&(clarity===0||kills%4===0)))spawnDeathEcho(e);e.dead=true;kills++;if(focusEnemy===e)focusEnemy=null;if(tacticalWave&&e.waveId===tacticalWave.id&&!tacticalWave.cleared){tacticalWave.killed++;if(tacticalWave.killed>=tacticalWave.total)finishTacticalWave(true);else updateWaveBadge();}addFloorMark(e);{const ec=evoCount();if(ec>=2&&killFxAllowed){const c=activeEvoColorForKind(e.lastHitKind);if(ec>=3||kills%3===0)particles.push({kind:'phaseRing',x:e.x,y:e.y,r:3,max:e.r+(ec>=3?34:22),life:ec>=3?.34:.24,maxLife:ec>=3?.34:.24,color:c});if(ec>=3&&perfMode<2){for(let i=0;i<5;i++)particles.push({kind:'evolutionShard',x:e.x,y:e.y,vx:rand(-105,105),vy:rand(-105,105),r:rand(1.4,4.2),life:rand(.22,.58),color:c});}}}if(e.finalBoss){hitStop=Math.max(hitStop,.055);if(runTelemetry&&runTelemetry.bossKillTime==null)runTelemetry.bossKillTime=Number(t.toFixed(1));}else if(e.elite)hitStop=Math.max(hitStop,.035);else if(e.zoneElite)hitStop=Math.max(hitStop,.026);
+  const gp14EpochAtKill=typeof gp14RewardRunEpoch==='number'?gp14RewardRunEpoch:0;
+  const gp14CanDeliver=()=>!ended&&(typeof running!=='boolean'||running)&&(typeof gp14RewardRunEpoch!=='number'||gp14RewardRunEpoch===gp14EpochAtKill);
+  if(e.dead)return;if(e.venomDebugV537){e.dead=true;VENOM_V537.onDeath(e);$('bossbar').style.display='none';flash('VENOM TEST FINISHED',800);return;}if(e.venomV537)VENOM_V537.onDeath(e);if(e.finalBoss){const p=safeBossResolutionPoint(e);e.x=p.x;e.y=p.y;e.vx=e.vy=e.kx=e.ky=0;e.burst=0;}const clarity=combatClarityLevel();if(killFxFrame!==simFrame){killFxFrame=simFrame;killFxCount=0;}const killFxAllowed=e.finalBoss||e.elite||killFxCount<(clarity>=2?5:clarity===1?9:16);if(!e.finalBoss&&!e.elite&&killFxAllowed)killFxCount++;if(e.finalBoss||e.elite||(killFxAllowed&&(clarity===0||kills%4===0)))spawnDeathEcho(e);e.dead=true;kills++;gp07OrdinaryKillV664(e);if(focusEnemy===e)focusEnemy=null;if(tacticalWave&&e.waveId===tacticalWave.id&&!tacticalWave.cleared){tacticalWave.killed++;if(tacticalWave.killed>=tacticalWave.total)finishTacticalWave(true);else updateWaveBadge();}addFloorMark(e);{const ec=evoCount();if(ec>=2&&killFxAllowed){const c=activeEvoColorForKind(e.lastHitKind);if(ec>=3||kills%3===0)particles.push({kind:'phaseRing',x:e.x,y:e.y,r:3,max:e.r+(ec>=3?34:22),life:ec>=3?.34:.24,maxLife:ec>=3?.34:.24,color:c});if(ec>=3&&perfMode<2){for(let i=0;i<5;i++)particles.push({kind:'evolutionShard',x:e.x,y:e.y,vx:rand(-105,105),vy:rand(-105,105),r:rand(1.4,4.2),life:rand(.22,.58),color:c});}}}if(e.finalBoss){hitStop=Math.max(hitStop,.055);if(runTelemetry&&runTelemetry.bossKillTime==null)runTelemetry.bossKillTime=Number(t.toFixed(1));}else if(e.elite)hitStop=Math.max(hitStop,.035);else if(e.zoneElite)hitStop=Math.max(hitStop,.026);
   if(e.nemesis){
     if(majorArrivalCue?.owner===e)majorArrivalCue=null;
     const power=Math.max(1,e.nemesisPower||meta.nemesis?.power||1),adaptKind=e.adaptKind||meta.nemesis?.adaptKind||'core';
@@ -3944,25 +6218,29 @@ function killEnemy(e){
   if(e.zoneElite){const def=ZONE_EVENT_DEFS[e.zoneId]||ZONE_EVENT_DEFS.facility;particles.push({kind:'phaseRing',x:e.x,y:e.y,r:8,max:e.r+64,life:.42,maxLife:.42,color:def.accent});for(let i=0;i<18;i++)particles.push({kind:'evolutionShard',x:e.x,y:e.y,vx:rand(-95,95),vy:rand(-105,65),r:rand(1.6,4.0),life:rand(.25,.60),color:def.accent});flash(def.eliteName+' DOWN',720);cameraShake=Math.max(cameraShake,8);}
   if(e.worldSiteId){const ws=worldSites.find(v=>v.id===e.worldSiteId);if(ws&&!ws.claimed){ws.remaining=Math.max(0,(ws.remaining||1)-1);if(ws.remaining<=0)completeWorldSite(ws);}}
   let chainDNA=1+Math.min(.25,Math.floor(killChain/25)*.04),baseDNA=e.finalBoss?(e.apex?100:40):e.elite?14:(enemyCombatTypeV596(e.type)==='brute'?3:(e.type==='warden'||e.type==='froststalker'||e.type==='symbiote'||e.type==='embermaw'?2:((kills%7===0)?1:0)));dnaTotal+=Math.round(baseDNA*routeMods.dna*(player.relicDna||1)*chainDNA);
-  const xpTempo=(t<AWAKENING_WINDOW?.94:t<95?.91:t<FINAL_BOSS_TIME?.87:.84)*(routeMods.xp||1);
-  spawnXPV415(e.x,e.y,e.xp*xpTempo,26,e.finalBoss?22:14);
+  const ordinary=e.ordinarySpawn&&ordinaryEnemyV591(e)&&!e.worldSiteId&&!e.zoneElite;
+  const legacyTempo=t<AWAKENING_WINDOW?.94:t<95?.91:t<STAGE_ASSAULT_TIMES[0]?.87:.84;
+  let xpScale=e.ordinarySpawn?1:legacyTempo;
+  if(ordinary)xpScale=Number.isInteger(e.ordinaryBirthBeat)
+   ?ordinaryExperienceScale(meta.stage,e.ordinaryBirthBeat)
+   :LEGACY_ORDINARY_BIRTHS/legacyOrdinaryStageTarget();
+  spawnXPV415(e.x,e.y,e.xp*xpScale*(routeMods.xp||1),26,e.finalBoss?22:14);
   if(killFxAllowed){particles.push({kind:'deathRing',x:e.x,y:e.y,r:6,max:e.finalBoss?44:e.elite?34:22,life:e.finalBoss?.52:e.elite?.44:.34,maxLife:e.finalBoss?.52:e.elite?.44:.34});
   let fxHeavy=clarity>=1,deathFx=e.finalBoss?(fxHeavy?24:38):e.elite?(fxHeavy?14:22):(fxHeavy?4:7),deathKind=enemyCombatTypeV596(e.type)==='spitter'||e.type==='symbiote'?'acid':e.type==='froststalker'?'iceShard':e.type==='embermaw'?'ash':e.type==='warden'?'shieldShard':'ember';for(let i=0;i<deathFx;i++)particles.push({kind:deathKind,x:e.x,y:e.y,vx:rand(-95,95),vy:rand(-95,95),r:rand(1.5,4.5),life:rand(.25,.7)});if(enemyCombatTypeV596(e.type)==='brute'||e.type==='warden')particles.push({kind:'supportPulse',x:e.x,y:e.y,r:8,max:e.r+30,life:.34,maxLife:.34,color:e.type==='warden'?'shield':'impact'});if(e.type==='froststalker')for(let i=0;i<4;i++)particles.push({kind:'iceShard',x:e.x,y:e.y,vx:rand(-125,125),vy:rand(-125,60),r:rand(2,4.5),life:rand(.28,.62)});if(e.type==='embermaw')for(let i=0;i<4;i++)particles.push({kind:'ash',x:e.x,y:e.y,vx:rand(-70,70),vy:rand(-120,-25),r:rand(1.5,3.4),life:rand(.35,.8)});}
   cameraShake=Math.max(cameraShake,e.finalBoss?14:e.elite?9:(kills%5===0?3:1.2));if(e.finalBoss||e.elite||kills%6===0)beep(e.finalBoss?62:e.elite?78:110,.045,'sawtooth',.014);if(e.elite)dropRelic(e.x,e.y,true);else if(e.type==='warden'||e.type==='froststalker'||e.type==='symbiote'||e.type==='embermaw')dropRelic(e.x,e.y,false);
-  if(e.elite){if(majorArrivalCue?.owner===e)majorArrivalCue=null;lootSweep=Math.max(lootSweep,2.1);directorBreathe(2.1);$('bossbar').style.display='none';player.hp=Math.min(player.maxHp,player.hp+(e.bossName==='TITAN SENTINEL'?22:e.bossName==='OMEGA HUNTER'?24:e.bossName==='GENOME HUNTER'?18:14));flash((e.eliteName||'ELITE')+' CORE EXPOSED',900);if(e.bossName==='TITAN SENTINEL')setTimeout(()=>{queueEvoChests('TITAN SENTINEL',1,()=>showOrganChoice('TITAN SENTINEL'))},300);else if(e.bossName==='GENOME HUNTER'||e.bossName==='OMEGA HUNTER'){const hunterReward=()=>{if(choosing||rewardChoosing){setTimeout(hunterReward,220);return}queueEvoChests(e.bossName,e.evoChestTier||1,()=>showBossReward(e.bossName));};setTimeout(hunterReward,520);}else setTimeout(()=>{if(eligibleEvos().length)queueEvoChests(e.eliteName||'ALPHA BRUTE',1,()=>showBossReward(e.eliteName||'ELITE'));else showBossReward(e.eliteName||'ELITE')},260);}
-  if(e.finalBoss){bossArrivalCue=null;bossArrivalPlan=null;majorArrivalCue=null;restoreBossArena();directorBreathe(3.2);hapticCue('death');triggerBossDeathCinematic(e);eBullets=[];biomeHazards=[];purges=[];telegraphs=[];$('bossbar').style.display='none';$('bossIntentBadge').style.display='none';setTimeout(()=>announceEncounter('BIO-CORE EXPOSED',(e.bossName||'BIO TITAN')+' · SECURE ORGAN'),220);if(e.apex){dropRelic(e.x,e.y,true);dropRelic(e.x+18,e.y-10,true);setTimeout(()=>announceEncounter(e.superApex?'OMEGA MILESTONE CLEARED':'MILESTONE CLEARED','STAGE '+meta.stage+' CONQUERED'),520)}flash((e.bossName||'BIO TITAN')+' ELIMINATED',1200);setTimeout(()=>{const n=e.bossName||'TITAN';if(!showEvoChest(n,()=>showOrganChoice(n)))showOrganChoice(n)},e.apex?1280:1080)}
+  if(e.elite){if(majorArrivalCue?.owner===e)majorArrivalCue=null;lootSweep=Math.max(lootSweep,2.1);directorBreathe(2.1);$('bossbar').style.display='none';player.hp=Math.min(player.maxHp,player.hp+(e.bossName==='TITAN SENTINEL'?22:e.bossName==='OMEGA HUNTER'?24:e.bossName==='GENOME HUNTER'?18:14));flash((e.eliteName||'ELITE')+' CORE EXPOSED',900);if(e.bossName==='TITAN SENTINEL')setTimeout(()=>{if(!gp14CanDeliver())return;queueEvoChests('TITAN SENTINEL',1,()=>showOrganChoice('TITAN SENTINEL'))},300);else if(e.bossName==='GENOME HUNTER'||e.bossName==='OMEGA HUNTER'){const hunterReward=()=>{if(!gp14CanDeliver())return;if(choosing||rewardChoosing){setTimeout(hunterReward,220);return}queueEvoChests(e.bossName,e.evoChestTier||1,()=>showBossReward(e.bossName));};setTimeout(hunterReward,520);}else setTimeout(()=>{if(!gp14CanDeliver())return;if(eligibleEvos().length)queueEvoChests(e.eliteName||'ALPHA BRUTE',1,()=>showBossReward(e.eliteName||'ELITE'));else showBossReward(e.eliteName||'ELITE')},260);}
+  if(e.finalBoss){bossArrivalCue=null;bossArrivalPlan=null;majorArrivalCue=null;restoreBossArena();directorBreathe(3.2);hapticCue('death');triggerBossDeathCinematic(e);eBullets=[];biomeHazards=[];purges=[];telegraphs=[];$('bossbar').style.display='none';$('bossIntentBadge').style.display='none';setTimeout(()=>announceEncounter('BIO-CORE EXPOSED',(e.bossName||'BIO TITAN')+' · SECURE ORGAN'),220);if(e.apex){dropRelic(e.x,e.y,true);dropRelic(e.x+18,e.y-10,true);setTimeout(()=>announceEncounter(e.superApex?'OMEGA MILESTONE CLEARED':'MILESTONE CLEARED','STAGE '+meta.stage+' CONQUERED'),520)}flash((e.bossName||'BIO TITAN')+' ELIMINATED',1200);setTimeout(()=>{if(!gp14CanDeliver())return;const n=e.bossName||'TITAN';if(!showEvoChest(n,()=>showOrganChoice(n)))showOrganChoice(n)},e.apex?1280:1080)}
 }
-// WEB-24: stage experience and upgrade choices continue without a level cap.
+// Each run has one opening choice and one choice per earned level through Lv.40.
 function stageLevelLimitedV521(){return player.level>=STAGE_LEVEL_CAP_V521;}
 function stageXPProgressV521(){return stageLevelLimitedV521()?1:clamp(player.xp/Math.max(1,player.xpNeed),0,1);}
 function discardCappedXPV521(){
  player.xp=0;xpDropFractionV415=0;
- for(const d of drops)if((d.xp||0)>0)d.dead=true;
+ for(const d of drops)if((d.xp||0)>0){if(GP04_QA_ENABLED_V661&&!d.dead)gp04XPRecordV661('capped',d.xp);d.dead=true;}
 }
-// Required XP must increase with every level. Flat 12 XP caused >100 levels in one stage.
 function xpNeedForLevel(lv){
- const level=Math.max(1,Math.min(10000,Math.trunc(Number(lv)||1)));
- return Math.round(16+4*level+.20*level*level);
+ const level=Math.max(1,Math.min(STAGE_LEVEL_CAP_V521,Math.trunc(Number(lv)||1)));
+ return STAGE_XP_REQUIREMENTS[level-1]??0;
 }
 function addXP(v){
  if(ended)return;
@@ -3970,8 +6248,8 @@ function addXP(v){
  const amount=Number(v)||0;if(!Number.isFinite(amount)||amount<0)return;
  player.xp+=amount;
  if(choosing||rewardChoosing)return;
- if(player.xp>=player.xpNeed){
-  player.xp-=player.xpNeed;player.level++;player.xpNeed=xpNeedForLevel(player.level);
+ if(player.xp+1e-9>=player.xpNeed){
+  player.xp=Math.max(0,player.xp-player.xpNeed);player.level++;player.xpNeed=xpNeedForLevel(player.level);
   if(stageLevelLimitedV521()){discardCappedXPV521();updateHUD(true);}
   // Each earned level offers its upgrade; overflow XP is retained.
   showLevelUp();
@@ -4098,15 +6376,17 @@ function applyEvolution(kind){
   beep(620,.12,'triangle',.045);setTimeout(()=>beep(960,.17,'triangle',.04),100);return true;
 }
 function showEvoChest(source,onDone){
+  if(ended||(typeof running==='boolean'&&!running))return false;
+  const epoch=typeof gp14RewardRunEpoch==='number'?gp14RewardRunEpoch:0;
   const ready=eligibleEvos();if(!ready.length){if(typeof onDone==='function')onDone();return false;}
   const kind=ready[Math.floor(Math.random()*ready.length)],r=EVO_RULES[kind];rewardChoosing=true;armChoiceInput(220);
   $('rewardTitle').textContent='EVO';$('rewardSource').textContent=(source||'BIO CHEST')+' · 5★ + PASSIVE';
   const wrap=$('rewardCards');wrap.innerHTML='';const b=document.createElement('button');b.type='button';b.className='rewardCard evoReadyCard';
   b.innerHTML=`<div class="rewardIcon">EVO</div><div class="rewardRole offense">${kind.toUpperCase()} 5★</div><div class="rewardTitle">${r.name}</div><div class="rewardTag">${GENE_INFO[r.gene].short} ★ · TAP TO EVOLVE</div>`;
-  b.onclick=()=>{if(!choiceInputReady())return;applyEvolution(kind);rewardChoosing=false;$('rewardOverlay').style.display='none';combatGrace(.6);if(typeof onDone==='function')setTimeout(onDone,160);};
+  b.onclick=()=>{if(!rewardCardTapReadyGP14(b,wrap))return;b.disabled=true;applyEvolution(kind);rewardChoosing=false;$('rewardOverlay').style.display='none';combatGrace(.6);if(typeof onDone==='function')setTimeout(()=>{if(!ended&&(typeof running!=='boolean'||running)&&(typeof gp14RewardRunEpoch!=='number'||gp14RewardRunEpoch===epoch))onDone()},160);};
   wrap.appendChild(b);$('rewardOverlay').style.display='flex';return true;
 }
-function queueEvoChests(source,count,onDone){count=Math.max(0,count|0);const step=()=>{if(count<=0||!eligibleEvos().length){if(typeof onDone==='function')onDone();return;}count--;if(!showEvoChest(source,()=>setTimeout(step,180))&&typeof onDone==='function')onDone();};step();}
+function queueEvoChests(source,count,onDone){count=Math.max(0,count|0);const epoch=typeof gp14RewardRunEpoch==='number'?gp14RewardRunEpoch:0;const step=()=>{if(ended||(typeof running==='boolean'&&!running)||(typeof gp14RewardRunEpoch==='number'&&gp14RewardRunEpoch!==epoch))return;if(count<=0||!eligibleEvos().length){if(typeof onDone==='function')onDone();return;}count--;if(!showEvoChest(source,()=>setTimeout(step,180))&&typeof onDone==='function')onDone();};step();}
 function applyMutationMastery(kind,id){return applyEvolution(kind)}
 function showMutationMastery(kind){choosing=false}
 function synergyHint(){return ''}
@@ -4259,6 +6539,206 @@ $('rerollBtn').onclick=()=>{if(!choosing||rerolls<=0)return;rerolls--;levelChoic
 function dash(){if(!running||paused||choosing||rewardChoosing||ended||dashReady>0)return;let dx=joy.dx,dy=joy.dy;if(Math.hypot(dx,dy)<.1){dx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);dy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);let l=Math.hypot(dx,dy);if(l){dx/=l;dy/=l}else{dx=1;dy=0}}let dashDist=82+(evoForm.speed==='phase'?22:0);player.dashKick=.24;player.dashAng=Math.atan2(dy,dx);cameraKickX-=dx*2.6;cameraKickY-=dy*2.6;moveTerrainBodyV418(player,dx*dashDist,dy*dashDist,player.r);player.inv=Math.max(player.inv,(synergy.overdrive?.42:.3)+(evoForm.speed==='phase'?.16:0)+(fusion.voidCarapace?.22:0));dashReady=Math.max(1.15,(synergy.overdrive?2.8:4)-(player.dashBonus||0)-.55*organPower('phaseMuscle')-(activeOrganSet()?.id==='overclock'?.25:0)-(evoForm.speed==='phase'?.65:0));
 if(fusion.voidCarapace){let rr=88,dmg=(32+state.core*6)*(player.dmgMul||1),vh=0;forEnemyRadiusV426(player.x,player.y,rr+40,e=>{if(!e.dead&&dist2(player,e)<(rr+e.r)**2){hurtEnemy(e,dmg,'core');vh++}});if(vh)player.hp=Math.min(player.maxHp,player.hp+Math.min(5,vh*.8));particles.push({kind:'fusionRing',x:player.x,y:player.y,r:8,max:rr,life:.34,maxLife:.34});}for(let i=0;i<15;i++)particles.push({kind:'dash',x:player.x-dx*rand(10,60),y:player.y-dy*rand(10,60),vx:rand(-20,20),vy:rand(-20,20),r:rand(2,5),life:rand(.15,.35)});particles.push({kind:'motionRing',x:player.x,y:player.y,r:7,max:34,life:.22,maxLife:.22,color:'dash'});cameraShake=4;audioCue('dash');hapticCue('dash');if(firstRunCoach()&&coachStep<=2){coachStep=3;coachHint(homeTextV522(coarsePointer?'BIO · TAP ACTIVE':'BIO ACTIVE · PRESS E',coarsePointer?'생체 능력 · 스킬 버튼 터치':'생체 능력 · E키 사용'),4.0);updateCoachVisuals()}}
 
+// V698 work-in-progress host adapter. This is included in a private V697 copy.
+// It intentionally does not enable elite skills or modify boss/legacy logic.
+function ordinaryBasicQANoteV698(e,kind){
+ if(typeof window!=='undefined'&&window.__EVOLVE_BASIC_ATTACK_QA_V698__?.record)window.__EVOLVE_BASIC_ATTACK_QA_V698__.record(e,kind);
+}
+const ordinaryBasicRuntimeV698=EvolveBasicAttackV698.create(
+ EvolveBasicAttackV698.profiles,EvolveBasicAttackV698.eligible,EvolveBasicAttackV698.controller,{
+  blocked:(e,p)=>terrainHitV418(e.x,e.y,p.x,p.y,0),
+  maxRange:()=>Math.min(180,Math.max(92,Math.min(W,H)*.42)),
+  isVisible:e=>screenCombatPointV637(e.x,e.y),
+  runnerBodyLength:e=>gpuEnemyBaseSizeV426(e),
+  runnerMoveScale:e=>enemyMoveScaleV591(e),
+  runnerWalk:e=>{const s=monsterMotionV577.state(e),phase=Math.max(0,s.phase||0),raw=MONSTER_STRIDE_FRAMES_V695[Math.floor(phase*8/3)%8],next=raw===6?5:raw,shown=s.frame===6?5:s.frame;return {entry:RUNNER_WALK_FRAMES_V701.includes(shown)?shown:next,exit:next};},
+  crawlerWalk:e=>{const s=monsterMotionV577.state(e),legacy=e.visualSetV516==='legacy',phase=Math.max(0,s.phase||0);return {entry:s.frame,exit:legacy?Math.floor(phase)%3:MONSTER_STRIDE_FRAMES_V695[Math.floor(phase*8/3)%8]};},
+  contactDistance:(e,p)=>e.type==='runner'?Math.max((e.r||0)+(p.r||0)+1,Math.max(14,(p.r||0)*2)+gpuEnemyBaseSizeV426(e)*.72):Math.max((e.r||0)+(p.r||0)+1,14+gpuEnemyBaseSizeV426(e)*.42),
+  constrain:(e,p,previous,distance)=>constrainBasicEnemyContactV699(e,p,previous,distance,(x,y)=>{
+   if(x!==worldClampX(x,(e.r||0)+2)||y!==worldClampY(y,(e.r||0)+2))return false;
+   return terrainBodyClearV505({x,y,type:e.type},e.r||0);
+  },(enemy,target,spacing)=>{
+   const angle=Math.atan2(target.y-enemy.y,target.x-enemy.x);
+   for(let i=0;i<=18;i++){
+    const delta=i===0?0:Math.ceil(i/2)*Math.PI/18*(i%2?1:-1),x=enemy.x+Math.cos(angle+delta)*spacing,y=enemy.y+Math.sin(angle+delta)*spacing;
+    if(x!==worldClampX(x,(target.r||0)+2)||y!==worldClampY(y,(target.r||0)+2))continue;
+    if(terrainBodyClearV505({x,y},target.r||0)){target.x=x;target.y=y;return true;}
+   }
+   return false;
+  }),
+  hit:(e,p,ev)=>{
+   playerDamage(e.dmg);
+   ordinaryBasicQANoteV698(e,'hit');
+   if(e.type==='brute')particles.push({kind:'impact',x:p.x,y:p.y,r:2,max:10,life:.12,maxLife:.12});
+  },
+  impact:(e,ev)=>{
+   ordinaryBasicQANoteV698(e,'impact');
+    if(e.type==='symbiote')e._symbioteHitDrawEpochV709=spitterDrawEpochV705+1;
+   const x=e.x+ev.aimX*(e.r||0)*.7,y=e.y+ev.aimY*(e.r||0)*.7;
+   if(e.type==='mauler')particles.push({kind:'supportPulse',x,y,r:3,max:(e.r||12)+12,life:.20,maxLife:.20,color:'impact'});
+   if(e.type==='embermaw')for(let i=0;i<3;i++)particles.push({kind:'ash',x,y,vx:ev.aimX*35+rand(-12,12),vy:ev.aimY*35+rand(-12,12),r:rand(1.3,2.5),life:rand(.10,.22)});
+  },
+  fire:(e,p,ev)=>{
+   ordinaryBasicQANoteV698(e,'fire');
+   const a=Math.atan2(ev.aimY,ev.aimX),x=e.x+ev.aimX*(e.r||0)*.55,y=e.y+ev.aimY*(e.r||0)*.55;
+   if(e.type==='spitter'){
+    e._spitterFireDrawEpochV705=spitterDrawEpochV705+1;
+    // Frame 8 mouth, in the common sprite coordinates. Keep the old spawn if
+    // the target is very close or terrain blocks the short muzzle path.
+    const size=gpuEnemyBaseSizeV426(e),facing=ev.aimX<0?-1:1;
+    const mx=e.x+facing*size*1.223*(130/154-.5),my=e.y+size*(1.223*(101/154-.5)-.018);
+    const distance=Math.hypot(p.x-e.x,p.y-e.y),safe=distance>40&&!terrainHitV418(e.x,e.y,mx,my,4.3);
+    const fallback=Math.min((e.r||0)*.55,Math.max(0,distance-.01));
+    const sx=safe?mx:e.x+ev.aimX*fallback,sy=safe?my:e.y+ev.aimY*fallback;
+    const angle=Math.hypot(p.x-sx,p.y-sy)>1e-8?Math.atan2(p.y-sy,p.x-sx):a;
+    for(let k=-1;k<=1;k++){const q=angle+k*.15;eBullets.push({x:sx,y:sy,vx:Math.cos(q)*122,vy:Math.sin(q)*122,r:4.3,dmg:e.dmg,life:3,kind:'acid'});}
+   }else if(e.type==='froststalker'){
+    eBullets.push({x,y,vx:ev.aimX*136,vy:ev.aimY*136,r:4.6,dmg:e.dmg,life:3,kind:'cryo'});
+   }else if(e.type==='bileback'){
+    const side=(ev.index-1)*17,tx=ev.targetX-ev.aimY*side,ty=ev.targetY+ev.aimX*side,flight=.85;
+    eBullets.push({x,y,vx:(tx-x)/flight,vy:(ty-y)/flight,r:7,dmg:e.dmg,life:flight,kind:'acid',_bileArcV698:true,_arcAgeV698:0,_arcDurationV698:flight,_arcZV698:0});
+   }
+  }
+ });
+
+function tickOrdinaryBileArcV698(b,dt){
+ const oldX=b.x,oldY=b.y,remaining=Math.max(0,b._arcDurationV698-b._arcAgeV698),step=Math.min(dt,remaining);
+ b.x+=b.vx*step;b.y+=b.vy*step;b._arcAgeV698+=step;
+ const q=Math.min(1,b._arcAgeV698/b._arcDurationV698);b._arcZV698=Math.sin(Math.PI*q)*28;b.life=b._arcDurationV698-b._arcAgeV698;
+ if(terrainHitV418(oldX,oldY,b.x,b.y,b.r)){b.life=0;return;}
+ if(q>=1-1e-9){const rr=b.r+player.r;if((b.x-player.x)**2+(b.y-player.y)**2<rr*rr)playerDamage(b.dmg);b.life=0;}
+}
+
+const ordinaryBasicDebugEnabledV698=new URLSearchParams(location.search).get('evolveBasicAttackQA')==='1';
+const ordinaryBasicEnabledV698=true;
+let spitterDrawEpochV705=0;
+function ordinaryBasicSelectedV698(e){return ordinaryBasicEnabledV698&&ordinaryBasicRuntimeV698.eligible(e)}
+function spitterUserAttackVisualV705(e){return !!e&&e.type==='spitter'&&ordinaryBasicSelectedV698(e)&&(!!ordinaryBasicRuntimeV698.state(e)||e._spitterFireDrawEpochV705===spitterDrawEpochV705)}
+function symbioteUserAttackVisualV709(e){return !!e&&e.type==='symbiote'&&ordinaryBasicSelectedV698(e)&&(!!ordinaryBasicRuntimeV698.state(e)||e._symbioteHitDrawEpochV709===spitterDrawEpochV705)}
+// Shared basic-attack frames and atlas for the private QA build.
+// Types absent from this table continue to use their existing V697 render paths.
+const basicAttackFramesV698=new Map();
+let basicAttackBodyTextureV698=null,basicAttackShadowTextureV698=null;
+let basicAttackBodyUVV698={},basicAttackShadowUVV698={},basicAttackShadowRatioV698={};
+const BASIC_ATTACK_FRAME_COUNTS_V698=Object.freeze({crawler:32,legacy_crawler:32,runner:15,brute:10,spitter:10,warden:24,legacy_warden:24,froststalker:20,symbiote:10,embermaw:24,ripper:16,mauler:36,bileback:30});
+
+function prepareBasicAttackFramesV698(){
+ for(const [type,count] of Object.entries(BASIC_ATTACK_FRAME_COUNTS_V698)){
+  if(basicAttackFramesV698.has(type+'@attack'+(count-1)))continue;
+  const combatType=type.replace('legacy_','');
+  const original=monsterSurfaceV577(type,0);if(!original)return false;
+  let src=original;
+  if(Math.max(src.width,src.height)>160){const scale=160/Math.max(src.width,src.height);src=monsterCanvasV577(Math.round(src.width*scale),Math.round(src.height*scale));src.getContext('2d').drawImage(original,0,0,src.width,src.height);}
+  for(let i=0;i<count;i++){
+   const e={type:combatType,x:0,y:0},c=EvolveBasicAttackV698.controller(EvolveBasicAttackV698.profiles,EvolveBasicAttackV698.eligible,{});
+   c.start(e,{x:1,y:0});c.advance(e,EvolveBasicAttackV698.profiles[combatType].duration*i/count);
+   const pose=c.pose(e);let frame;
+   if(type==='brute')frame=bruteUserSpriteV702(i,src);
+   else if(type==='spitter')frame=spitterUserSpriteV705(i,src);
+   else if(type==='mauler')frame=makeMaulerRigidFrameV698(src,pose?pose.left:0);
+   else if(type==='ripper')frame=makeRipperBladesFrameV698(src,pose?pose.left:0,pose?pose.right:0);
+   else if(type==='crawler'||type==='legacy_crawler')frame=makeCrawlerAttackFrameV700(type,src,pose||{});
+   else if(type==='symbiote')frame=symbioteUserSpriteV709(i,src);
+   else if(type==='runner')frame=makeRunnerBiteFrameV701(src,pose||{});
+   else if(type==='embermaw')frame=makeJawBiteFrameV699(type,src,pose||{},makeAnatomyAttackFrameV698);
+   else frame=makeAnatomyAttackFrameV698(combatType,src,pose);
+   frame.complete=true;frame.naturalWidth=frame.width;frame.naturalHeight=frame.height;frame._actor=true;
+   frame._spriteCrop=[0,0,frame.width,frame.height];frame._sourceReleasedV425=true;
+   frame._clarityV574={kind:'enemy',base:gpuEnemyBaseSizeV426({type:combatType})};
+   actorMipCacheV424.set(frame,new Map([[384,{source:frame,w:frame.width,h:frame.height,bucket:384}]]));
+   basicAttackFramesV698.set(type+'@attack'+i,frame);
+  }
+  if(type==='runner')for(const walkFrame of RUNNER_WALK_FRAMES_V701){
+   const walk=monsterSurfaceV577(type,walkFrame);if(!walk)return false;
+   const attack=basicAttackFramesV698.get(type+'@attack0'),transition=makeRunnerWalkBlendV701(walk,attack,src.width,src.height,.55);
+   transition.complete=true;transition.naturalWidth=transition.width;transition.naturalHeight=transition.height;transition._actor=true;
+   transition._spriteCrop=[0,0,transition.width,transition.height];transition._sourceReleasedV425=true;transition._clarityV574={kind:'enemy',base:gpuEnemyBaseSizeV426({type:'runner'})};
+   actorMipCacheV424.set(transition,new Map([[384,{source:transition,w:transition.width,h:transition.height,bucket:384}]]));
+   basicAttackFramesV698.set(type+'@entry'+walkFrame+'_0',transition);
+  }
+  if(CRAWLER_WALK_FRAMES_V700[type])for(const walkFrame of CRAWLER_WALK_FRAMES_V700[type]){
+   const walk=monsterSurfaceV577(type,walkFrame);if(!walk)return false;
+   for(let j=0;j<3;j++){
+    const attack=basicAttackFramesV698.get(type+'@attack'+j),transition=makeCrawlerWalkBlendV700(walk,attack,src.width,src.height,j/3);
+    transition.complete=true;transition.naturalWidth=transition.width;transition.naturalHeight=transition.height;transition._actor=true;
+    transition._spriteCrop=[0,0,transition.width,transition.height];transition._sourceReleasedV425=true;transition._clarityV574={kind:'enemy',base:gpuEnemyBaseSizeV426({type:'crawler'})};
+    actorMipCacheV424.set(transition,new Map([[384,{source:transition,w:transition.width,h:transition.height,bucket:384}]]));
+    basicAttackFramesV698.set(type+'@entry'+walkFrame+'_'+j,transition);
+   }
+  }
+ }
+ return true;
+}
+function prepareBruteAttackFramesV698(){return prepareBasicAttackFramesV698()}
+function basicAttackFrameKeyV698(e){
+ // Damage flashes must not replace the attack with a walking sprite: in real
+ // combat the player's automatic shots hit enemies throughout their windup.
+ const type=e.visualSetV516==='legacy'&&(e.type==='warden'||e.type==='crawler')?'legacy_'+e.type:e.type;
+ if(!ordinaryBasicSelectedV698(e)||!BASIC_ATTACK_FRAME_COUNTS_V698[type])return null;
+ if(type==='spitter'&&e._spitterFireDrawEpochV705===spitterDrawEpochV705&&basicAttackFramesV698.has('spitter@attack7'))return 'spitter@attack7';
+ if(type==='symbiote'&&e._symbioteHitDrawEpochV709===spitterDrawEpochV705&&basicAttackFramesV698.has('symbiote@attack6'))return 'symbiote@attack6';
+ const s=ordinaryBasicRuntimeV698.state(e);if(!s){if(e.type==='crawler'&&e._crawlerPostTimeV700>0){const post=type+'@entry'+e._crawlerPostFrameV700+'_0';if(basicAttackFramesV698.has(post))return post;}if(e.type==='runner'&&e._runnerPostTimeV701>0){const post=type+'@entry'+e._runnerPostFrameV701+'_0';if(basicAttackFramesV698.has(post))return post;}return null;}
+ const count=BASIC_ATTACK_FRAME_COUNTS_V698[type],i=type==='brute'?bruteUserFrameAtV702(s.age):Math.min(count-1,Math.floor(s.age/s.profile.duration*count));
+ const turn=i<3?s.crawlerEntryFrameV700:(i>=count-2?s.crawlerExitFrameV700:null),blend=i<3?i:(i===count-2?2:1);if(turn!=null){const transition=type+'@entry'+turn+'_'+blend;if(basicAttackFramesV698.has(transition))return transition;}
+ if(type==='runner'&&(i===0||i===count-1)){const walk=i===0?s.runnerEntryFrameV701:s.runnerExitFrameV701,key=type+'@entry'+walk+'_0';if(basicAttackFramesV698.has(key))return key;}
+ const key=type+'@attack'+i;return basicAttackFramesV698.has(key)?key:null;
+}
+function buildBasicAttackAtlasesV698(){
+ if(!prepareBasicAttackFramesV698())return null;
+ const packedV700=compactAttackFramesV700([...basicAttackFramesV698.entries()]),entries=packedV700.entries,cols=Math.ceil(Math.sqrt(entries.length)),rows=Math.ceil(entries.length/cols),cell=Math.min(160,Math.floor(2048/Math.max(cols,rows)));
+ const body=monsterCanvasV577(cols*cell,rows*cell),shadow=monsterCanvasV577(cols*cell,rows*cell),bg=body.getContext('2d'),sg=shadow.getContext('2d');
+ const bodyUV={},shadowUV={},ratios={};bg.imageSmoothingEnabled=sg.imageSmoothingEnabled=true;
+ for(let i=0;i<entries.length;i++){
+  const [key,source]=entries[i],x=i%cols*cell,y=Math.floor(i/cols)*cell,uv=[x/body.width,y/body.height,(x+cell)/body.width,(y+cell)/body.height];
+  const scale=(cell*244/256)/Math.max(source.width,source.height),w=source.width*scale,h=source.height*scale;
+  const type=key.split('@')[0].replace('legacy_',''),outlined=claritySpriteV574(source,gpuEnemyBaseSizeV426({type}));
+  if(outlined){const pad=outlined.pad*scale;bg.drawImage(outlined.source,x+(cell-w)/2-pad,y+(cell-h)/2-pad,outlined.source.width*scale,outlined.source.height*scale);}
+  else bg.drawImage(source,x+(cell-w)/2,y+(cell-h)/2,w,h);
+  bodyUV[key]=uv;
+  const hadMask=shadowMasksV421.has(source),hadComposite=enemyShadowCompositeV425.has(source),shape=enemyShadowSpriteV425(source);
+  if(shape?.surface&&shape.D>0&&shape.side>0){
+   const image=shape.surface,sc=Math.min((cell-4)/image.width,(cell-4)/image.height),sw=image.width*sc,sh=image.height*sc;
+   sg.drawImage(image,x+(cell-sw)/2,y+(cell-sh)/2,sw,sh);shadowUV[key]=uv;ratios[key]=shape.side/shape.D;
+  }
+  // These newly-created shadow canvases are no longer needed after the atlas
+  // copy. Release their backing stores promptly instead of waiting for GC.
+  if(!hadComposite){enemyShadowCompositeV425.delete(source);if(shape?.surface){shape.surface.width=1;shape.surface.height=1;}}
+  if(!hadMask){const m=shadowMasksV421.get(source);shadowMasksV421.delete(source);if(m)for(const c of [m.soft,m.cast,m.contact,m.hard])if(c){c.width=1;c.height=1;}}
+ }
+ for(const [alias,canonical] of packedV700.aliases){bodyUV[alias]=bodyUV[canonical];shadowUV[alias]=shadowUV[canonical];ratios[alias]=ratios[canonical];}
+ return {body,shadow,bodyUV,shadowUV,ratios};
+}
+function basicAttackFrameScaleV698(key){return basicAttackFramesV698.get(key)?._basicRenderScaleV698||1}
+function basicAttackFrameYOffsetV698(key){return basicAttackFramesV698.get(key)?._basicYOffsetRatioV698||0}
+function basicAttackBodyExtraV698(key,v){const offset=v.size*basicAttackFrameYOffsetV698(key)*v.sy;return {x:-Math.sin(v.rot)*offset,y:Math.cos(v.rot)*offset,scale:basicAttackFrameScaleV698(key)}}
+// Canvas fallback lazily caches only six shared shadow shapes per species,
+// while the body still uses every frame. This bounds the old shadow cache.
+function basicAttackShadowSourceV698(e,fallback){
+ const key=basicAttackFrameKeyV698(e);if(!key)return fallback;
+ if(key.startsWith('runner@entry'))return basicAttackFramesV698.get(key)||fallback;
+ if(key.includes('@entry'))return basicAttackFramesV698.get(key.replace(/_[012]$/,'_1'))||fallback;
+ const type=key.split('@')[0],count=BASIC_ATTACK_FRAME_COUNTS_V698[type],i=Number(key.slice(key.lastIndexOf('attack')+6));
+ const sample=Math.round(Math.round(i/Math.max(1,count-1)*5)*(count-1)/5);
+ return basicAttackFramesV698.get(type+'@attack'+sample)||fallback;
+}
+function gpuBasicAttackKeyV698(e){
+ const key=basicAttackFrameKeyV698(e);
+ return key&&basicAttackBodyTextureV698&&basicAttackShadowTextureV698&&basicAttackBodyUVV698[key]&&basicAttackShadowUVV698[key]?key:null;
+}
+function basicAttackBodyPoseV698(e,size){
+ if(!basicAttackFrameKeyV698(e))return null;
+ const p=ordinaryBasicRuntimeV698.pose(e);if(!p)return null;
+ // Limb attacks use their own articulated frames, not a shared body shove.
+ // Only body-check/bite types shift their trunk; never shift into the player.
+ const bodyCheck=e.type==='warden'||e.type==='runner'||e.type==='embermaw';
+ let shift=bodyCheck?size*p.body*.34:0;
+ if(shift>0){const available=Math.max(0,Math.hypot(player.x-e.x,player.y-e.y)-ordinaryBasicRuntimeV698.contactDistance(e,player));shift=Math.min(shift,available);}
+ return {dx:p.aimX*shift,dy:p.aimY*shift,
+   rotation:e.type==='brute'?0:e.type==='runner'?runnerAttackRotationV701(p.aimX,p.aimY,p.progress):p.lean*.12,faceLeft:p.aimX<0};
+}
+
+if(ordinaryBasicDebugEnabledV698)window.__EVOLVE_BASIC_ATTACK_QA_V698__={runtime:ordinaryBasicRuntimeV698,read:()=>({frames:basicAttackFramesV698.size,bodyTexture:!!basicAttackBodyTextureV698,shadowTexture:!!basicAttackShadowTextureV698,assetError:window.__EVOLVE_ASSET_ERROR__||null})};
+
 function update(dt){
   if(paused||choosing||rewardChoosing||ended)return;if(tickBossDeadlineV417(dt))return;t+=dt;if(tickStageScheduleV526(dt))return;updateWorldZone(dt);directorLock=Math.max(0,directorLock-dt);directorRelief=Math.max(0,directorRelief-dt);player.animTime=(player.animTime||0)+dt*(4+9*(player.moveBlend||0));player.armKick=Math.max(0,(player.armKick||0)-dt);player.acidKick=Math.max(0,(player.acidKick||0)-dt);player.tailKick=Math.max(0,(player.tailKick||0)-dt);player.hurtKick=Math.max(0,(player.hurtKick||0)-dt);player.dashKick=Math.max(0,(player.dashKick||0)-dt);encounterTimer=Math.max(0,encounterTimer-dt);focusHintTimer=Math.max(0,focusHintTimer-dt);if(focusHintTimer<=0){$('focusHint').style.display='none';$('focusHint').classList.remove('coachStrong')}updateCoach();player.inv=Math.max(0,player.inv-dt);player.hurtBlink=Math.max(0,(player.hurtBlink||0)-dt);{const hasteDash=1+Math.max(0,genes.haste||0)*.065*((player.moveBlend||0)>.35?1:.35);dashReady=Math.max(0,dashReady-dt*hasteDash);}frenzy=Math.max(0,frenzy-dt);evolutionSurge=Math.max(0,evolutionSurge-dt);evoVisualTick=Math.max(0,evoVisualTick-dt);if(evoCount()>=2&&evoVisualTick<=0){const ks=activeEvoKeys(),n=ks.length,col=EVO_VISUAL_COLORS[ks[(simFrame+n)%ks.length]]||'#fff0a0';evoVisualTick=n>=3?.055:.095;const backA=(player.look||0)+Math.PI,off=14+rand(0,9);particles.push({kind:'evolutionShard',x:player.x+Math.cos(backA)*off+rand(-3,3),y:player.y+Math.sin(backA)*off+rand(-3,3),vx:Math.cos(backA)*rand(18,46)+rand(-18,18),vy:Math.sin(backA)*rand(18,46)+rand(-18,18),r:rand(1.4,n>=3?4.1:3.0),life:rand(.22,n>=3?.58:.42),color:col});if(n>=3&&simFrame%3===0)particles.push({kind:'phaseSpark',x:player.x+rand(-12,12),y:player.y+rand(-10,10),vx:rand(-22,22),vy:rand(-22,22),r:rand(1.2,2.8),life:rand(.18,.38),color:col});}riposteTime=Math.max(0,riposteTime-dt);organHudTimer=Math.max(0,organHudTimer-dt);if(organHudTimer<=0&&running)$('organHud').style.display='none';chainTimer=Math.max(0,chainTimer-dt);if(chainTimer<=0){killChain=0;flowMilestone=0;updateFlowHUD();}activeReady=Math.max(0,activeReady-dt*(frenzy>0?1.45:1));activeDuration=Math.max(0,activeDuration-dt);let totalRegen=(player.regen||0)+.18*organPower('regenMesh')+.22*organPower('titanHeart')+(activeOrganSet()?.id==='plagueTissue'?.08:0);if(totalRegen>0)player.hp=Math.min(player.maxHp,player.hp+totalRegen*dt);
   if(player.origin==='abyss'&&activeDuration>0){
@@ -4280,35 +6760,28 @@ function update(dt){
   if(moveMag>.08) desiredLook=Math.atan2(dy,dx);
   else if(targetForLook && dist2(player,targetForLook)<220*220) desiredLook=Math.atan2(targetForLook.y-player.y,targetForLook.x-player.x);
   let delta=((desiredLook-player.look+Math.PI*3)%(Math.PI*2))-Math.PI;player.look+=delta*Math.min(1,dt*18);let targetMove=moveMag>.08?1:0;player.moveBlend+=(targetMove-(player.moveBlend||0))*Math.min(1,dt*(targetMove?14:20));
-  if(!TEST_MANUAL_MODE_V458 && t>45&&!phase1){phase1=true;setSector(1);flash('PREDATOR WARD BREACHED',900);beep(340,.08,'square',.025)}
-  if(!TEST_MANUAL_MODE_V458 && t>96&&!phase2){phase2=true;setSector(2);flash('TOXIC VATS ONLINE',900);beep(390,.08,'square',.025)}
-  if(!TEST_MANUAL_MODE_V458 && t>152&&!phase3){phase3=true;setSector(3);flash('OVERGROWTH CORE ENTERED',900);beep(440,.08,'square',.025)}
-  if(!TEST_MANUAL_MODE_V458 && t>235&&!phase4){phase4=true;triggerSectorPresentation();$('phaseBadge').textContent='STAGE '+meta.stage+' · SECTOR 4 · TITAN NEST';flash((meta.stage||1)===5?'TITAN NEST · PRESSURE RISING':'TITAN NEST · FINAL WINDOW',1100);beep(520,.10,'triangle',.03)}
-  if(!TEST_MANUAL_MODE_V458 && t>68&&!rift1&&directorCanStart('rift')){if(spawnGeneRift(1))rift1=true}
-  if(!TEST_MANUAL_MODE_V458 && t>142&&!rift2&&directorCanStart('rift')){if(spawnGeneRift(2))rift2=true}
-  if(!TEST_MANUAL_MODE_V458 && t>224&&!rift3&&directorCanStart('rift')){if(spawnGeneRift(3))rift3=true}
-  if(!TEST_MANUAL_MODE_V458 && t>138&&!anomalyTriggered&&!rewardChoosing&&!choosing){showGenomeAnomaly()}
-  if(!TEST_MANUAL_MODE_V458 && t>82&&!purge1&&directorCanStart('purge')){if(spawnPurgeWave(3,1))purge1=true}
-  if(!TEST_MANUAL_MODE_V458 && t>210&&!purge2&&directorCanStart('purge')){if(spawnPurgeWave(4,2))purge2=true}
+  if(!TEST_MANUAL_MODE_V458 && t>45&&!phase1){phase1=true;if(gp01CoreStages())setSector(1);else if(!setSector(1)){flash('PREDATOR WARD BREACHED',900);beep(340,.08,'square',.025)}}
+  if(!TEST_MANUAL_MODE_V458 && t>96&&!phase2){phase2=true;if(gp01CoreStages())setSector(2);else if(!setSector(2)){flash('TOXIC VATS ONLINE',900);beep(390,.08,'square',.025)}}
+  if(!TEST_MANUAL_MODE_V458 && t>152&&!phase3){phase3=true;if(gp01CoreStages())setSector(3);else if(!setSector(3)){flash('OVERGROWTH CORE ENTERED',900);beep(440,.08,'square',.025)}}
+  if(!TEST_MANUAL_MODE_V458 && t>235&&!phase4){phase4=true;if(!gp01CoreStages())triggerSectorPresentation();$('phaseBadge').textContent='STAGE '+meta.stage+' · SECTOR 4 · TITAN NEST';if(!gp01CoreStages()){flash((meta.stage||1)===5?'TITAN NEST · PRESSURE RISING':'TITAN NEST · PRESSURE RISING',1100);beep(520,.10,'triangle',.03)}}
+  if(!TEST_MANUAL_MODE_V458 && !gp01CoreStages() && t>68&&!rift1&&directorCanStart('rift')){if(spawnGeneRift(1))rift1=true}
+  if(!TEST_MANUAL_MODE_V458 && !gp01CoreStages() && t>142&&!rift2&&directorCanStart('rift')){if(spawnGeneRift(2))rift2=true}
+  if(!TEST_MANUAL_MODE_V458 && !gp01CoreStages() && t>224&&!rift3&&directorCanStart('rift')){if(spawnGeneRift(3))rift3=true}
+  // GP01: Stage 3-5 get exactly one scheduled Gene Rift in place of the second wave.
+  if(!TEST_MANUAL_MODE_V458 && gp01CoreStages() && (meta.stage||1)>=3 && t>=440&&t<490&&!rift1&&directorCanStart('rift')){if(spawnGeneRift(2))rift1=true}
+  if(!TEST_MANUAL_MODE_V458 && t>=(gp01CoreStages()?180:138)&&!anomalyTriggered&&!rewardChoosing&&!choosing&&(!gp01CoreStages()||t<410)&&directorCanStart('major')){showGenomeAnomaly()}
+  if(!TEST_MANUAL_MODE_V458 && !gp01CoreStages() && t>82&&!purge1&&directorCanStart('purge')){if(spawnPurgeWave(3,1))purge1=true}
+  if(!TEST_MANUAL_MODE_V458 && !gp01CoreStages() && t>210&&!purge2&&directorCanStart('purge')){if(spawnPurgeWave(4,2))purge2=true}
   updateGeneRift(dt);updatePurges(dt);updateBreachGate(dt);updateBiomeHazards(dt);updateWorldSites(dt);if(!TEST_MANUAL_MODE_V458){updateTacticalWaves(dt);updateAdaptiveHorde(dt);}bossDangerFocus=bossDangerActive();if(finalBossAlive())runTelemetry.bossSeen=true;
-  if(!TEST_MANUAL_MODE_V458 && !nextBoss&&!stageFlowV526.closing&&!stageFlowV526.result&&!extractionMode&&waveBreather<=0&&directorRelief<=0&&!tacticalWave){
-  // V634: A weak build must be overwhelmed if its real kill rate falls below the scheduled spawn rate.
-  // No live-count gates, frame-performance gates or HP-based suppression. Batch limit is only
-  // a fixed simulation-step work budget, NEVER a maximum number of living monsters.
-  const bossHorde=finalBossAlive(),eliteHorde=!bossHorde&&enemies.some(e=>!e.dead&&e.elite);
-  spawnAcc+=dt;const rate=spawnRate()*(bossHorde?3.25:eliteHorde?1.70:1);let batches=0;
-  while(spawnAcc>rate&&batches<(bossHorde?1:eliteHorde?1:2)){
-    spawnAcc-=rate;spawnHordePack(hordeBatchSize());batches++;
-  }}
-  if(!TEST_MANUAL_MODE_V458 && !nextElite&&eliteSpawnReady(1)){nextElite=true;spawnElite()}
-  if(!TEST_MANUAL_MODE_V458 && !nextElite2&&t>=420&&t<stageSpecV526().finalAt-3&&!nextBoss&&!ended&&!stageFlowV526.closing&&!stageFlowV526.result&&
-      !stage5MidBossLiveV633()&&((meta.stage||1)!==5||!majorArrivalCue)){nextElite2=true;spawnEliteSpitter()}
-  if(!TEST_MANUAL_MODE_V458 && !nextElite3&&t>=510&&t<stageSpecV526().finalAt-3&&!nextBoss&&!ended&&!stageFlowV526.closing&&!stageFlowV526.result&&
-      !stage5MidBossLiveV633()&&((meta.stage||1)!==5||!majorArrivalCue)){nextElite3=true;spawnEvoHunter(false)}
-  if(!TEST_MANUAL_MODE_V458 && !nextElite4&&eliteSpawnReady(4)){nextElite4=true;spawnEvoHunter(true)}
-  if(!TEST_MANUAL_MODE_V458 && stageSpecV526().boss&&!bossWarningShown&&t>=stageSpecV526().warningAt&&t<stageSpecV526().finalAt){bossWarningShown=true;armBossArrivalWarning();}
+  if(!TEST_MANUAL_MODE_V458&&!nextBoss&&!stageFlowV526.closing&&!stageFlowV526.result&&!extractionMode)
+    spawnOrdinaryOnSchedule(dt);
+  if(!TEST_MANUAL_MODE_V458)spawnScheduledMajors();
+  if(!TEST_MANUAL_MODE_V458&&!bossWarningShown&&gp01PreludeActive()){
+    bossWarningShown=true;
+    armBossArrivalWarning();
+  }
   if(!TEST_MANUAL_MODE_V458 && !nextBoss&&bossSpawnReady()){
-    nextBoss=true;setBossWarningV526(false);prepareBossArena();let fb=spawnEnemy('boss',true);stageFlowV526.spawnTime=t;
+    nextBoss=true;setBossWarningV526(false);prepareBossArena();const fb=withMajorHealthTime(LEGACY_MAJOR_HP_TIMES.titan,()=>spawnEnemy('boss',true));stageFlowV526.spawnTime=t;
     const entry=bossEntryPlan(bossArrivalPlan?.side);fb.x=entry.x;fb.y=entry.y;fb.arrivalStartX=entry.x;fb.arrivalStartY=entry.y;fb.arrivalTargetX=entry.tx;fb.arrivalTargetY=entry.ty;fb.arrivalTime=1.10;fb.arrivalMax=1.10;fb.arrivalInvuln=true;fb.arrivalSide=entry.side;fb.spawnFx=.82;fb.patternLock=Math.max(fb.patternLock||0,1.25);bossArrivalCue={side:entry.side,until:t+1.25,label:'BOSS',color:fb.superApex?'#d57cff':fb.apex?'#ff9a63':'#ff755d'};
     const evoN=evoCount();if(fb.apex&&evoN>=2){const hpM=fb.superApex?(evoN>=3?1.30:1.15):(evoN>=3?1.20:1.09),dmgM=fb.superApex?(evoN>=3?1.10:1.04):(evoN>=3?1.06:1.02);fb.hp*=hpM;fb.maxHp=fb.hp;fb.dmg*=dmgM;fb.transcendResponse=evoN;fb.summonCd*=evoN>=3?.88:.94;}
     directorHold(2.0);
@@ -4379,15 +6852,24 @@ function update(dt){
       continue;
     }
     if(BIO_STEP13_V519.tick(e,dt))continue;
-    const commonFar=!e.finalBoss&&!e.elite&&!e.nemesis&&!e.worldHotspot&&!e.telegraphing&&!(e.burst>0)&&d>Math.max(W,H)*.82&&(Math.abs(e.x-player.x)>W*.72||Math.abs(e.y-player.y)>H*.66);
+    if(enemyHitPaused(e,t-dt)){
+      // Pause voluntary motion while preserving explicit skill impulses.
+      if(e.kx||e.ky)moveTerrainBodyV418(e,e.kx*dt,e.ky*dt,e.r);
+      continue;
+    }
+    const commonFar=!ordinaryBasicRuntimeV698.state(e)&&!e.finalBoss&&!e.elite&&!e.nemesis&&!e.worldHotspot&&!e.telegraphing&&!(e.burst>0)&&d>Math.max(W,H)*.82&&(Math.abs(e.x-player.x)>W*.72||Math.abs(e.y-player.y)>H*.66);
     if(commonFar&&testModuleFarMoveV573(e,dt,slowMul,aimNXV438,aimNYV438))continue;
-    if(commonFar){
-      e.farLife=(e.farLife||0)+dt;let sp=e.spd*slowMul*.84;e.vx=aimNXV438*sp;e.vy=aimNYV438*sp;e.x=clamp(e.x+e.vx*dt,18,WORLD_W-18);e.y=clamp(e.y+e.vy*dt,18,WORLD_H-18);
-      if(e.farLife>4.2&&d>Math.max(W,H)*1.25){let side=Math.random()*4|0,vr=cameraRect(46);if(side===0){e.x=rand(vr.l,vr.r);e.y=vr.t}else if(side===1){e.x=vr.r;e.y=rand(vr.t,vr.b)}else if(side===2){e.x=rand(vr.l,vr.r);e.y=vr.b}else{e.x=vr.l;e.y=rand(vr.t,vr.b)}e.x=clamp(e.x,20,WORLD_W-20);e.y=clamp(e.y,20,WORLD_H-20);e.farLife=0;e.spawnFx=.22;}continue;
-    }else e.farLife=0;
+if(commonFar){
+      const speed=(e.stunned||0)>0?0:e.spd*slowMul*.84;
+      e.vx=aimNXV438*speed;e.vy=aimNYV438*speed;
+      if(speed>0){steerTerrainV418(e);moveTerrainBodyV418(e,e.vx*dt,e.vy*dt,e.r);}
+      continue;
+    }
     // V439: only aiming/charging enemy types need the initial angle. Far horde followers skip atan2.
     if(e.type==='boss'||enemyCombatTypeV596(e.type)==='runner'||enemyCombatTypeV596(e.type)==='spitter'||e.type==='froststalker'||e.type==='embermaw')a=Math.atan2(aimDyV438,aimDxV438);
-    if(e.type==='warden'){
+    if(ordinaryBasicSelectedV698(e)){
+      ordinaryBasicRuntimeV698.step(e,dt,player,slowMul);
+    } else if(e.type==='warden'){
       let desired=120, toward=(d>desired+18?1:d<desired-18?-.35:0), sp=e.spd*slowMul;e.vx=aimNXV438*sp*toward;e.vy=aimNYV438*sp*toward;
       e.pulse=(e.pulse||0)+dt*2.2;e.shieldPulseCd-=dt;
       if(e.shieldPulseCd<=0){let shielded=0,rr=e.aura||62,rr2=rr*rr;enemyEachCandidateCircleV425(e.x,e.y,rr,x=>{if(x.dead||x===e||x.finalBoss)return;if((x.x-e.x)**2+(x.y-e.y)**2<rr2){const amount=Math.round((13+Math.min(16,(meta.stage||1)*1.2))*stageScale);x.barrier=Math.max(x.barrier||0,amount);x.barrierMax=Math.max(x.barrierMax||0,amount);shielded++;particles.push({kind:'shield',x:x.x,y:x.y,vx:0,vy:0,r:x.r+7,life:.28});}});if(shielded){particles.push({kind:'supportPulse',x:e.x,y:e.y,r:10,max:rr,life:.42,maxLife:.42,color:'shield'});e.shieldPulseCd=4.5+Math.random()*1.2;}else e.shieldPulseCd=1.2;}
@@ -4582,7 +7064,7 @@ function update(dt){
     if(isBioTitanV435(e)&&e.burst>0){bioTrailStepV491(e,dt);}
     if((e.stunned||0)>0){e.vx=0;e.vy=0;}if(e.telegraphing==='frostLine'){e.vx*=.12;e.vy*=.12;}if(bossDangerFocus&&!e.finalBoss&&!e.elite&&Math.hypot(player.x-e.x,player.y-e.y)<180){e.vx*=.70;e.vy*=.70;}
     const bioRushBeforeV492=isBioTitanV435(e)&&e.burst>0?{x:e.x,y:e.y}:null;
-    enemyIntentV596(e,dt,slowMul,d);steerTerrainV418(e);moveTerrainBodyV418(e,(e.vx+(e.kx||0))*dt,(e.vy+(e.ky||0))*dt,e.r);if(e.finalBoss)containFinalBoss(e);
+    if(!ordinaryBasicSelectedV698(e))enemyIntentV596(e,dt,slowMul,d);if(!(e.type==='runner'&&ordinaryBasicSelectedV698(e)&&ordinaryBasicRuntimeV698.state(e)))steerTerrainV418(e);const basicBeforeV699=ordinaryBasicSelectedV698(e)?{x:e.x,y:e.y}:null;moveTerrainBodyV418(e,(e.vx+(e.kx||0))*dt,(e.vy+(e.ky||0))*dt,e.r);if(e.finalBoss)containFinalBoss(e);if(basicBeforeV699){ordinaryBasicRuntimeV698.constrain(e,player,basicBeforeV699);ordinaryBasicRuntimeV698.resolve(e,player);}
     if(bioRushBeforeV492){
       const moved=Math.hypot(e.x-bioRushBeforeV492.x,e.y-bioRushBeforeV492.y);
       e._bioRushRemainV492=Math.max(0,(e._bioRushRemainV492||0)-moved);
@@ -4594,7 +7076,7 @@ function update(dt){
     }
     const postMoveDxV439=player.x-e.x,postMoveDyV439=player.y-e.y;
     let rr=e.r+player.r, hitDmg=e.dmg + (enemyCombatTypeV596(e.type)==='runner'&&e.burst>0?6:0) + (e.type==='embermaw'&&e.burst>0?9:0) + (enemyCombatTypeV596(e.type)==='brute'&&e.burst>0?12:0) + (e.type==='boss'&&e.burst>0?10:0);
-    if(enemyContactAllowedV591(e)&&(e.contactCd<=0||(bioRushBeforeV492&&!e._bioRushHitV492))&&t>=(e._v490PhaseUntil||0)&&postMoveDxV439*postMoveDxV439+postMoveDyV439*postMoveDyV439<rr*rr &&
+    if(!ordinaryBasicSelectedV698(e)&&enemyContactAllowedV591(e)&&(e.contactCd<=0||(bioRushBeforeV492&&!e._bioRushHitV492))&&t>=(e._v490PhaseUntil||0)&&postMoveDxV439*postMoveDxV439+postMoveDyV439*postMoveDyV439<rr*rr &&
        (!bioRushBeforeV492||!e._bioRushHitV492)){
       // A charge has one hit total; touching the boss while it is dashing cannot multi-hit.
       const contactAngleV439=Math.atan2(postMoveDyV439,postMoveDxV439);
@@ -4674,7 +7156,7 @@ function update(dt){
         if(e.variant==='inferno'){
           for(let k=0;k<2+(e.enraged?1:0);k++)biomeHazards.push({kind:'magma',x:clamp(player.x+rand(-75,75),48,WORLD_W-48),y:clamp(player.y+rand(-75,75),48,WORLD_H-48),r:34,warn:.55,active:2.5,tick:0});
         }else if(e.variant==='gene'&&e.enraged){
-          spawnEnemy('warden');
+          spawnEnemy('warden',false,e);
         }
         cameraShake=Math.max(cameraShake,5);for(let i=0;i<14;i++)particles.push({kind:e.variant==='cryo'?'dash':e.variant==='inferno'?'ember':'acid',x:e.x,y:e.y,vx:rand(-70,70),vy:rand(-70,70),r:rand(1.5,4),life:rand(.18,.36)});
       }else if(tg.kind==='charge'){
@@ -4683,7 +7165,7 @@ function update(dt){
         if(e.variant==='cryo')biomeHazards.push({kind:'cryo',x:e.x,y:e.y,r:40,warn:.28,active:3.2,tick:0});
         for(let i=0;i<12;i++)particles.push({kind:e.variant==='cryo'?'dash':'ember',x:e.x,y:e.y,vx:rand(-55,55),vy:rand(-55,55),r:rand(2,4),life:rand(.16,.3)});
       }else if(tg.kind==='summon'){
-        spawnEnemy('runner');spawnEnemy(Math.random()<.5?'spitter':'crawler');spawnEnemy(e.variant==='gene'?'warden':'crawler');
+        spawnEnemy('runner',false,e);spawnEnemy(Math.random()<.5?'spitter':'crawler',false,e);spawnEnemy(e.variant==='gene'?'warden':'crawler',false,e);
         for(let i=0;i<16;i++)particles.push({kind:'spark',x:e.x,y:e.y,vx:rand(-75,75),vy:rand(-75,75),r:rand(1.3,3.3),life:rand(.2,.4)});
       }else if(tg.kind==='frostLine'){
         let aa=tg.a||0;for(let k=-1;k<=1;k++){let a2=aa+k*.055;eBullets.push({x:e.x,y:e.y,vx:Math.cos(a2)*205,vy:Math.sin(a2)*205,r:4.8,dmg:9,life:2.2,kind:'cryo'});}particles.push({kind:'supportPulse',x:e.x,y:e.y,r:6,max:44,life:.30,maxLife:.30,color:'frost'});cameraShake=Math.max(cameraShake,3);
@@ -4711,7 +7193,7 @@ function update(dt){
       }else if(tg.kind==='counterPrism'){
         e.prism=e.superApex?3.0:2.35;particles.push({kind:'counterRing',x:e.x,y:e.y,r:8,max:e.r+58,life:.42,maxLife:.42,color:'prism'});flash('PRISM CARAPACE · ARM RESIST',700);cameraShake=Math.max(cameraShake,5);
       }else if(tg.kind==='counterBrood'){
-        spawnEnemy('warden');spawnEnemy('runner');spawnEnemy(Math.random()<.5?'runner':'spitter');if(e.superApex)spawnEnemy('runner');
+        spawnEnemy('warden',false,e);spawnEnemy('runner',false,e);spawnEnemy(Math.random()<.5?'runner':'spitter',false,e);if(e.superApex)spawnEnemy('runner',false,e);
         for(let i=0;i<20;i++)particles.push({kind:'counter',x:e.x,y:e.y,vx:rand(-95,95),vy:rand(-95,95),r:rand(1.5,4),life:rand(.2,.55),color:'brood'});
         cameraShake=Math.max(cameraShake,6);
       }else if(tg.kind==='counterPurify'){
@@ -4770,10 +7252,13 @@ function update(dt){
     }}
   }
   compactArrayV426(telegraphs,tg=>tg.life>0&&!tg.done);
-  simFrame++;rebuildEnemyGridV424();separateEnemiesSpatial();postSeparationGridV440();resolveTerrainBody(player,player.r);
+  simFrame++;rebuildEnemyGridV424();separateEnemiesSpatial(dt);postSeparationGridV440();resolveTerrainBody(player,player.r);
   compactArrayV426(enemies,e=>!e.dead);
-  for(const b of eBullets){if(b._bio489){bioBulletTickV489(b,dt);continue;}const oldX=b.x,oldY=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(terrainHitV418(oldX,oldY,b.x,b.y,b.r)){b.life=0;continue;}let rr=b.r+player.r;if((b.x-player.x)**2+(b.y-player.y)**2<rr*rr){playerDamage(b.dmg);if(b.kind==='cryo')player.envSlow=Math.max(player.envSlow||0,.9);if(b.kind==='magma')biomeHazards.push({kind:'magma',x:b.x,y:b.y,r:24,warn:0,active:1.4,tick:.18});b.life=0}}
+  for(const b of eBullets){if(b._bileArcV698){tickOrdinaryBileArcV698(b,dt);continue;}if(b._bio489){bioBulletTickV489(b,dt);continue;}const oldX=b.x,oldY=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(terrainHitV418(oldX,oldY,b.x,b.y,b.r)){b.life=0;continue;}let rr=b.r+player.r;if((b.x-player.x)**2+(b.y-player.y)**2<rr*rr){playerDamage(b.dmg);if(b.kind==='cryo')player.envSlow=Math.max(player.envSlow||0,.9);if(b.kind==='magma')biomeHazards.push({kind:'magma',x:b.x,y:b.y,r:24,warn:0,active:1.4,tick:.18});b.life=0}}
   compactArrayV426(eBullets,b=>b.life>0&&Math.abs(b.x-player.x)<W*1.8&&Math.abs(b.y-player.y)<H*1.45);
+  // GP12-070: a fatal hit earlier in this tick must not mark XP as collected
+  // after addXP has already rejected it. Early-stage boundary only.
+  if(ended&&(meta.stage||1)<=5)return;
   const xpPickupRadiusV416=effectivePickup();
   const xpMagnetModeV643=organPower('absorbCilia')>0||activeOrganSet()?.id==='harvester'||(meta.pickup||0)>0||routeMods.pickup>0;
   // V644: lootSweep is a world-event timer (including bomb kills), NOT a magnet pickup.
@@ -4815,9 +7300,15 @@ function update(dt){
       d.dead=true;
       // The last 0.1s stays visible as a foreground-only crystal. Never reward XP twice.
       if(d.suctionV643&&xpAbsorbGhostsV643.length<96)xpAbsorbGhostsV643.push({x:d.x,y:d.y,xpUnit:d.xpUnit||1,age:0,life:d.suctionMagnetV643?.15:.10,magnet:d.suctionMagnetV643,phase:d.suctionPhaseV643});
-      addXP(d.xp);pickupSoundTick++;if(pickupSoundTick%5===0)beep(480,.018,'sine',.004);
+      if(GP04_QA_ENABLED_V661)gp04XPRecordV661('collected',d.xp);
+      addXP(window.__EVOLVE_REWORK_INTEGRATION_V2__?.onRealXPPickup?.(d.xp) ?? d.xp);pickupSoundTick++;if(pickupSoundTick%5===0)beep(480,.018,'sine',.004);
     }
+    // GP12-020: an XP crystal already being drawn into the player should not
+    // vanish at the old lifetime boundary. Early stages only; at most 2s.
+    // The original pickup distance, travel speed and XP grant stay unchanged.
+    if(!d.dead&&(meta.stage||1)<=5&&d.suctionV643&&d.suctionClockV643<=2&&d.life<=dt)d.life=dt+.001;
   }
+  if(GP04_QA_ENABLED_V661)for(const d of drops){if(!d.dead&&d.life<=0&&d.xp>0&&!d.previewXPV448)gp04XPRecordV661('expired',d.xp);}
   compactArrayV426(drops,d=>!d.dead&&d.life>0);
   for(const d of xpAbsorbGhostsV643)d.age+=dt;
   compactArrayV426(xpAbsorbGhostsV643,d=>d.age<d.life);
@@ -5077,6 +7568,7 @@ function drawActiveHazardsV583(){
 const sceneV425=[];
 const enemySceneScratchV635=[];
 function draw(){
+  spitterDrawEpochV705++;
   ctx.save();const feedbackShake=shakeFeedbackMul();let sx=(cameraShake?rand(-cameraShake,cameraShake)*feedbackShake:0)+cameraKickX*feedbackShake,sy=(cameraShake?rand(-cameraShake,cameraShake)*feedbackShake:0)+cameraKickY*feedbackShake;cameraShake*=.86;cameraKickX*=.78;cameraKickY*=.78;if(cameraShake<.3)cameraShake=0;if(Math.abs(cameraKickX)<.08)cameraKickX=0;if(Math.abs(cameraKickY)<.08)cameraKickY=0;ctx.translate(sx,sy);
   ctx.save();ctx.translate(-cameraLeft(),-cameraTop());
   drawRenderedWorld();
@@ -5109,7 +7601,7 @@ function draw(){
   const xpViewV439=cameraRect(32);for(const d of drops)if(!d.suctionV643)drawXPV415(d,xpViewV439);
   if(xpPreviewGroupsV448.length)drawXPPreviewLabelsV448();
   for(const b of bullets)if(b.x>=projectileViewV424.l&&b.x<=projectileViewV424.r&&b.y>=projectileViewV424.t&&b.y<=projectileViewV424.b)stamp(b.kind==='arm'||b.kind==='artillery'?(b.lance?'vfx/arm_beam':'vfx/arm_projectile'):'vfx/acid_projectile',b.x,b.y,Math.max(14,b.r*5.3),Math.atan2(b.vy,b.vx),1);
-  for(const b of eBullets)if(b._bio489){drawBioProjectileV489(b);}else if(b.x>=projectileViewV424.l&&b.x<=projectileViewV424.r&&b.y>=projectileViewV424.t&&b.y<=projectileViewV424.b)stamp(b.kind==='cryo'?'vfx/cryo_impact':b.kind==='void'?'vfx/void_zone':b.kind==='magma'||b.kind==='ravager'?'vfx/arm_orb':'vfx/acid_projectile',b.x,b.y,Math.max(13,b.r*3.7),Math.atan2(b.vy,b.vx),1);
+  for(const b of eBullets)if(b._bio489){drawBioProjectileV489(b);}else if(b.x>=projectileViewV424.l&&b.x<=projectileViewV424.r&&b.y>=projectileViewV424.t&&b.y<=projectileViewV424.b)stamp(b.kind==='cryo'?'vfx/cryo_impact':b.kind==='void'?'vfx/void_zone':b.kind==='magma'||b.kind==='ravager'?'vfx/arm_orb':'vfx/acid_projectile',b.x,b.y-(b._bileArcV698?(b._arcZV698||0):0),Math.max(13,b.r*3.7),Math.atan2(b.vy,b.vx),1);
   // enemies and player
   if(window.__EVOLVE_LIGHTNING_V576__){lightningV576.drawGround(ctx);lightningV645.drawGround(ctx);}
   if(window.__EVOLVE_RED_PULSE_V579__)drawRedPulseGroundV579(ctx);
@@ -5216,6 +7708,29 @@ function castSpriteShadowV421(im,x,groundY,size,rot=0,sx=1,sy=1,opacity=.58){
 }
 
 const enemyShadowCompositeV425=new WeakMap();
+// Shared contact for ordinary enemy shadows; follows the visible body origin,
+// sprite scale, mirroring and rotation without modifying image or hitbox data.
+// One sprite-space offset for ordinary monsters, inherited by future types.
+// The normalized offset cancels the existing composite shadow's right/down bias.
+const ENEMY_SHADOW_CONTACT_V697=Object.freeze({x:-.14,y:-.08});
+const enemyShadowAnchorV693={x:0,y:0};
+function enemyShadowGroundV693(e,size,rot,sx,sy,bodyYOffset=0){
+ const p=enemyShadowAnchorV693;p.x=e.x;p.y=e.y;
+ if(e.finalBoss||e.type==='boss')return p;
+ const special=e.elite||e.nemesis||e.zoneElite;
+ // Keep the prior special-enemy treatment; the shared rule targets ordinary creatures.
+ if(special&&e.type!=='crawler'&&e.type!=='runner'&&e.type!=='brute'&&e.type!=='spitter')return p;
+ const dx=ENEMY_SHADOW_CONTACT_V697.x*size*sx,dy=ENEMY_SHADOW_CONTACT_V697.y*size*sy,co=Math.cos(rot),si=Math.sin(rot);
+ p.x+=co*dx-si*dy;p.y+=si*dx+co*dy+(special?0:(Number.isFinite(bodyYOffset)?bodyYOffset:0));return p;
+}
+// Canvas uses this same visible-body offset when painting a shadow.
+// Whether a sprite is frame-anchored comes from its existing metadata, not its name.
+function enemyShadowCanvasBodyOffsetV697(e,size,gait,moveBlend){
+ if(e.finalBoss||e.type==='boss'||e.elite||e.nemesis||e.zoneElite)return 0;
+ if(e.type==='brute'&&ordinaryBasicSelectedV698(e))return 0;
+ const hasFrameOrigin=!!monsterSourceV577[enemyAppearanceKeyV516(e)];
+ return Math.sin(t*4+e.x*.01+e.y*.01)*.7+gait*moveBlend*.55-(hasFrameOrigin?size*.20:0);
+}
 function enemyShadowSpriteV425(im){
  if(im?._frozenShadowSpriteV518)return im._frozenShadowSpriteV518;
  let v=enemyShadowCompositeV425.get(im);if(v)return v;
@@ -5288,7 +7803,7 @@ function drawWorldShadowsV421(){
  ctx.save();ctx.globalCompositeOperation='multiply';ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
  for(let i=0;i<shadowCandidatesV635.length;i++){
   const e=shadowCandidatesV635[i];if(e.dead||e.finalBoss||e.elite||e.nemesis||e.zoneElite||e.x<v.l||e.x>v.r||e.y<v.t||e.y>v.b)continue;
-  const im=renderedEnemy(e),sp=im&&enemyShadowSpriteV425(im);if(!sp)continue;
+  const im=renderedEnemy(e),shadowIm=basicAttackShadowSourceV698(e,im),sp=shadowIm&&enemyShadowSpriteV425(shadowIm);if(!sp)continue;
   const baseSize=gpuEnemyBaseSizeV426(e),spawnBase=e.waveMarked?.42:.28,
    material=clamp(1-(e.spawnFx||0)/spawnBase,0,1),hitKick=clamp((e.bodyKick||0)/.12,0,1);
   const scale=(.72+.28*material)*(1+hitKick*.035),actualSize=baseSize*scale*(e.hit>0?1.045:1);
@@ -5298,17 +7813,18 @@ function drawWorldShadowsV421(){
   if(enemyCombatTypeV596(e.type)==='runner'&&((e.burst||0)>0||e.dashPrep>0)){sx*=.80;sy*=1.28;}
   if(e.telegraphing==='bruteSlam'||e.telegraphing==='alphaSlam'){sx*=1.14;sy*=.86;}
   if(e.telegraphing==='frostLine'||e.telegraphing==='omegaPool'){sx*=.94;sy*=1.08;}
-  const size=sp.side*(actualSize/sp.D);
+  const size=sp.side*(actualSize/sp.D)*(im._basicRenderScaleV698||1);
   // V511: same affine shadow transform in one Canvas call rather than
   // reset + translate + rotate + scale for every visible normal enemy.
   // The image, shadow geometry, alpha, ordering and simulation are unchanged.
-  const theta=gait*blend*.025,co=Math.cos(theta),si=Math.sin(theta),flipSX=sx*(player.x<e.x?-1:1);
+  const basicPoseV698=basicAttackBodyPoseV698(e,baseSize),theta=gait*blend*.025+(basicPoseV698?.rotation||0),co=Math.cos(theta),si=Math.sin(theta),flipSX=sx*(basicPoseV698?(basicPoseV698.faceLeft?-1:1):(player.x<e.x?-1:1));
+  const anchorV693=enemyShadowGroundV693(e,actualSize,theta,flipSX,sy,enemyShadowCanvasBodyOffsetV697(e,baseSize,gait,blend)+(basicPoseV698?.dy||0));anchorV693.x+=(basicPoseV698?.dx||0);
   ctx.setTransform((base.a*co+base.c*si)*flipSX,
                    (base.b*co+base.d*si)*flipSX,
                    (base.c*co-base.a*si)*sy,
                    (base.d*co-base.b*si)*sy,
-                   base.a*e.x+base.c*e.y+base.e,
-                   base.b*e.x+base.d*e.y+base.f);
+                   base.a*anchorV693.x+base.c*anchorV693.y+base.e,
+                   base.b*anchorV693.x+base.d*anchorV693.y+base.f);
   ctx.globalAlpha=prevAlpha*material;
   ctx.drawImage(sp.surface,-size/2,-size/2,size,size);
  }
@@ -5562,7 +8078,7 @@ function bioFireV489(z){
  }
  if(z.projectile)for(const g of z.areas){const r=z.radius,c=Math.cos(g.a),s=Math.sin(g.a);
    eBullets.push({x:g.x+c*r,y:g.y+s*r,vx:c*z.speed,vy:s*z.speed,r,dmg:z.dmg,life:10,kind:'bio489',bossShot:true,owner:e,_bio489:true,remaining:z.length-2*r,area:g});}
- if(z.summon){const old=testManualSpawnPermissionV458;testManualSpawnPermissionV458=true;try{for(let k=0;k<2;k++){const v=spawnEnemy('crawler'),aa=z.a+(k?1:-1)*1.3;v.x=e.x+Math.cos(aa)*(e.r+30);v.y=e.y+Math.sin(aa)*(e.r+30);resolveTerrainBody(v,v.r);}}finally{testManualSpawnPermissionV458=old;}}
+ if(z.summon){const old=testManualSpawnPermissionV458;testManualSpawnPermissionV458=true;try{for(let k=0;k<2;k++){const v=spawnEnemy('crawler',false,e),aa=z.a+(k?1:-1)*1.3;v.x=e.x+Math.cos(aa)*(e.r+30);v.y=e.y+Math.sin(aa)*(e.r+30);resolveTerrainBody(v,v.r);}}finally{testManualSpawnPermissionV458=old;}}
  cameraShake=Math.max(cameraShake,z.charge?6:z.kind==='bioMelee'?3:5);
 }
 function bioTickV489(z,dt){
@@ -5780,19 +8296,27 @@ function drawEnemy(e,shadowOnly=false){
   if(e.finalBoss&&e.telegraphing==='charge'){enemySX*=.78;enemySY*=1.34;rot+=Math.sin(t*18)*.018}
   if(e.finalBoss&&(e.telegraphing==='acidBurst'||e.telegraphing==='counterPurify')){enemySX*=1.09;enemySY*=.92}
   if(e.finalBoss&&(e.telegraphing==='counterExecution'||e.telegraphing==='counterNull')){enemySX*=1.04;enemySY*=1.04}
-  visualScale*=1+hitKick*.035;
-  if(combatTypeV635==='runner') rot=Math.atan2((e.vy||0.01),(e.vx||1))+Math.PI/2;
-  else if(combatTypeV635==='spitter') rot=Math.atan2(player.y-e.y,player.x-e.x)+Math.PI/2;
-  else if(e.type==='boss') rot=Math.atan2(player.y-e.y,player.x-e.x)+Math.PI/2;
-  else rot=Math.atan2((e.vy||0.01),(e.vx||1))+Math.PI/2;rot+=gait*moveBlend*(combatTypeV635==='brute'?.018:.035)+hitKick*.055*Math.sin((e.animPhase||0)+t*18);
+  visualScale*=(((e.type==='brute'&&ordinaryBasicSelectedV698(e))||(spitterUserAttackVisualV705(e)||symbioteUserAttackVisualV709(e)))?1:(1+hitKick*.035));
+  // V648: only active runner burst trails consume `rot`; other normal enemies
+  // already use the body sprite's separate gait rotation, not this angle.
+  if(e.finalBoss||e.elite||e.nemesis||e.zoneElite||(combatTypeV635==='runner'&&(e.burst||0)>0)){
+   if(combatTypeV635==='runner') rot=Math.atan2((e.vy||0.01),(e.vx||1))+Math.PI/2;
+   else if(combatTypeV635==='spitter') rot=Math.atan2(player.y-e.y,player.x-e.x)+Math.PI/2;
+   else if(e.type==='boss') rot=Math.atan2(player.y-e.y,player.x-e.x)+Math.PI/2;
+   else rot=Math.atan2((e.vy||0.01),(e.vx||1))+Math.PI/2;
+   rot+=gait*moveBlend*(combatTypeV635==='brute'?.018:.035)+hitKick*.055*Math.sin((e.animPhase||0)+t*18);
+  }
   if(shadowOnly&&e.venomV537&&VENOM_V537.drawSprite(e,true,size*visualScale,material))return;
   if(shadowOnly&&drawBioMotionV435(e,size*visualScale,material,true))return;
   if(shadowOnly){
-    const actualSize=size*visualScale*(e.hit>0?1.045:1),crop=img?._spriteCrop||[0,0,img?.naturalWidth||1,img?.naturalHeight||1];
+    const actualSize=size*visualScale*((e.hit>0&&!ordinaryHitReaction(e)&&!((e.type==='brute'&&ordinaryBasicSelectedV698(e))||(spitterUserAttackVisualV705(e)||symbioteUserAttackVisualV709(e))))?1.045:1),crop=img?._spriteCrop||[0,0,img?.naturalWidth||1,img?.naturalHeight||1];
     const h=actualSize*crop[3]/Math.max(crop[2],crop[3])*enemySY;
-    castEnemyShadowV422(img,e.x,e.y,actualSize,gait*moveBlend*.025,enemySX*(player.x<e.x?-1:1),enemySY,.68*material);return;
+    const stableBrute=e.type==='brute'&&ordinaryBasicSelectedV698(e),stableSpitter=spitterUserAttackVisualV705(e),stableSymbiote=symbioteUserAttackVisualV709(e),stableActor=stableBrute||stableSpitter||stableSymbiote,shadowRotV693=stableActor?0:gait*moveBlend*.025,shadowSXV693=(stableActor?1:enemySX)*(player.x<e.x?-1:1),shadowSYV693=stableActor?1:enemySY,shadowSizeV693=actualSize*(stableBrute?1.062:stableSpitter?1.223:stableSymbiote?1.33:1),anchorV693=enemyShadowGroundV693(e,shadowSizeV693,shadowRotV693,shadowSXV693,shadowSYV693,enemyShadowCanvasBodyOffsetV697(e,size,gait,moveBlend));
+    castEnemyShadowV422(img,anchorV693.x,anchorV693.y,shadowSizeV693,shadowRotV693,shadowSXV693,shadowSYV693,.68*material);return;
   }
   drawBossGroundV165(e,size);
+  // Canvas fallback reaches drawEnemy for normal enemies only when GPU composition failed.
+  // GPU-enabled flags alone cannot prove the body was composited (V648 visibility guard).
   // Native PNG silhouette supplies the anatomy.
   /* WEB-27: elite-affix-ring removed for every monster. *//* WEB-27: regeneration-ring removed for every monster. *//* WEB-27: nemesis-ring removed for every monster. *//* WEB-27: nemesis-adaptation-ring removed for every monster. */
   if(false&&e.finalBoss&&prep){
@@ -5808,7 +8332,7 @@ function drawEnemy(e,shadowOnly=false){
   /* WEB-27: support-aura removed for every monster. */
   if(false&&e.type==='froststalker'&&(e.elite||e.finalBoss)){ctx.save();ctx.globalAlpha=.34;ctx.shadowBlur=15;ctx.shadowColor='#71d8ff';ctx.strokeStyle='#96e7ff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(e.x,e.y,size*.29,0,TAU);ctx.stroke();ctx.restore();}
   if(false&&e.type==='embermaw'&&(e.elite||e.finalBoss)){ctx.save();ctx.globalAlpha=.28+.12*Math.sin(t*9);ctx.shadowBlur=16;ctx.shadowColor='#ff552c';ctx.strokeStyle='#ff7849';ctx.lineWidth=2;ctx.beginPath();ctx.arc(e.x,e.y,size*.31,0,TAU);ctx.stroke();ctx.restore();}
-  if(e.hit>0&&!e.finalBoss&&!e.elite&&!e.nemesis&&!e.zoneElite&&!(gpuEnemyBatchEnabledV426&&gpuEnemyBatchReadyV426&&gpuNormalEnemyV426(e))){ctx.save();ctx.globalAlpha=.34;ctx.fillStyle=combatTypeV635==='spitter'?'#80ff75':'#ff8d6a';ctx.shadowBlur=16;ctx.shadowColor=ctx.fillStyle;ctx.beginPath();ctx.arc(e.x,e.y,size*.26,0,TAU);ctx.fill();ctx.restore();}if(!(gpuEnemyBatchEnabledV426&&gpuEnemyBatchReadyV426&&gpuNormalEnemyV426(e))&&!drawBioMotionV435(e,size*visualScale,visualAlpha)&&!VENOM_V537.drawSprite(e,false,size*visualScale,visualAlpha))drawSpriteImage(img,e.x,e.y,size*visualScale*(e.hit>0?1.045:1),gait*moveBlend*.025,(e.hit?0.97:1)*visualAlpha,bob+gait*moveBlend*.55,enemySX*(player.x<e.x?-1:1),enemySY);if(e.venomV537)VENOM_V537.drawBossOverlay(e);drawEnemyHitLanguage(e,size);
+  if(e.hit>0&&!ordinaryHitReaction(e)&&!e.finalBoss&&!e.elite&&!e.nemesis&&!e.zoneElite){ctx.save();ctx.globalAlpha=.34;ctx.fillStyle=combatTypeV635==='spitter'?'#80ff75':'#ff8d6a';ctx.shadowBlur=16;ctx.shadowColor=ctx.fillStyle;ctx.beginPath();ctx.arc(e.x,e.y,size*.26,0,TAU);ctx.fill();ctx.restore();}if(!drawBioMotionV435(e,size*visualScale,visualAlpha)&&!VENOM_V537.drawSprite(e,false,size*visualScale,visualAlpha))drawSpriteImage(img,e.x,e.y,size*visualScale*((e.hit>0&&!ordinaryHitReaction(e)&&!((e.type==='brute'&&ordinaryBasicSelectedV698(e))||(spitterUserAttackVisualV705(e)||symbioteUserAttackVisualV709(e))))?1.045:1),((e.type==='brute'&&ordinaryBasicSelectedV698(e))||(spitterUserAttackVisualV705(e)||symbioteUserAttackVisualV709(e)))?0:gait*moveBlend*.025,enemyHitAlpha(e)*visualAlpha,((e.type==='brute'&&ordinaryBasicSelectedV698(e))||(spitterUserAttackVisualV705(e)||symbioteUserAttackVisualV709(e)))?0:bob+gait*moveBlend*.55,(((e.type==='brute'&&ordinaryBasicSelectedV698(e))||(spitterUserAttackVisualV705(e)||symbioteUserAttackVisualV709(e)))?1:enemySX)*(player.x<e.x?-1:1),((e.type==='brute'&&ordinaryBasicSelectedV698(e))||(spitterUserAttackVisualV705(e)||symbioteUserAttackVisualV709(e)))?1:enemySY);if(e.venomV537)VENOM_V537.drawBossOverlay(e);drawEnemyHitLanguage(e,size);
   if(combatTypeV635==='runner'&&(e.burst||0)>0){
     drawSpriteImage(img,e.x-(e.vx||0)*.045,e.y-(e.vy||0)*.045,size*.36,rot,.12,0,.82,1.22);
   }
@@ -5922,7 +8446,7 @@ function gainRouteMastery(){
 }
 let runWonV506I18n=false;
 function win(){if(ended)return;runWonV506I18n=true;stageClearedR19=meta.stage||1;finalizeRunTelemetry(true);ended=true;running=false;gainRouteMastery();grantStageClearReward();$('endTitle').textContent='EVOLVED';$('endTitle').style.color='#ffba57';let masteryNow=meta.route==='cryo'?meta.cryoMastery:meta.route==='gene'?meta.geneMastery:meta.route==='inferno'?meta.infernoMastery:0;
-    $('endSub').textContent='STAGE '+meta.stage+' · '+(campaignMilestone(meta.stage)?campaignMilestone(meta.stage)+' · ':'')+stageThreatText(meta.stage)+' · WAVE '+waveClears+'/'+TACTICAL_WAVES.length+' · RAPID '+rapidWaveClears+' · PERFECT EVASION '+perfectDodges+' · '+(activeFusionNames().length?('EVO '+activeFusionNames().join('/')):'BASE BUILD');finish();setTimeout(showStageClearR19,300)}
+    $('endSub').textContent='STAGE '+meta.stage+' · '+(campaignMilestone(meta.stage)?campaignMilestone(meta.stage)+' · ':'')+stageThreatText(meta.stage)+' · WAVE '+waveClears+'/'+gp01WaveTimes().length+' · RAPID '+rapidWaveClears+' · PERFECT EVASION '+perfectDodges+' · '+(activeFusionNames().length?('EVO '+activeFusionNames().join('/')):'BASE BUILD');finish();setTimeout(showStageClearR19,300)}
 function lose(){if(ended)return;$('stageClearPanelR19')?.classList.remove('r19Visible');runWonV506I18n=false;finalizeRunTelemetry(false);let killer=enemies.find(e=>!e.dead&&e.nemesis)||enemies.find(e=>!e.dead&&e.finalBoss)||enemies.find(e=>!e.dead&&e.elite);if(killer)recordNemesis(killer);ended=true;running=false;$('endTitle').textContent='EXTINCT';$('endTitle').style.color='#ff4f58';$('endSub').textContent=meta.nemesis?('NEMESIS FORMED · '+meta.nemesis.name+' · RETURNS IN THE NEXT RUN.'):'Cells collapsed. Try a different mutation build.';finish();const deathSecondsR19=Math.max(0,Math.floor(t));setTimeout(()=>showStageClearR19(false,deathSecondsR19),300)}
 
 function evolutionScoreBreakdown(){
@@ -5990,13 +8514,13 @@ function showStageClearR19(success=true,deathSeconds=null){
  const rawTotal=Object.values(runDamageDetailR19).reduce((v,n)=>v+(Number.isFinite(n)?n:0),0);
  const count=Math.round(rawTotal);
  $('stageClearTotalR19').textContent=label('TOTAL DAMAGE · ','총 데미지 · ')+count.toLocaleString();
- const names={gun:['GUN','총'],blade:['BLADE','칼'],electric:['ELECTRIC GUN','전기총'],tail:['TAIL','꼬리'],acid:['ACID','산성'],shell:['SHELL','외피'],wing:['WING','날개'],leg:['LEG','다리'],core:['CORE','코어'],other:['OTHER','기타']};
+ const names={gun:['GUN','총'],blade:['BLADE','칼'],electric:['ELECTRIC GUN','전기총'],electricArm1:['ELECTRIC GUN · MAIN ARM','전기총 · 메인팔'],electricArm2:['ELECTRIC GUN · SUB ARM','전기총 · 보조팔'],redPulse:['RED PULSE EXPLOSION','붉은 파동 폭발'],tail:['TAIL','꼬리'],acid:['ACID','산성'],shell:['SHELL','외피'],wing:['WING','날개'],leg:['LEG','다리'],core:['CORE','코어']};
  const entries=Object.entries(runDamageDetailR19).filter(([_,v])=>v>0).sort((a,b)=>b[1]-a[1]);
  const target=$('stageClearDamageRowsR19');target.replaceChildren();
  if(!entries.length){const e=document.createElement('p');e.textContent=label('NO DAMAGE DATA','데미지 기록 없음');target.appendChild(e);}
  for(const [key,dmg] of entries){
   const row=document.createElement('div');row.className='r19DmgRow';row.setAttribute('role','listitem');
-  const name=document.createElement('span');name.className='r19DmgName';name.textContent=label(...(names[key]||names.other));
+  const name=document.createElement('span');name.className='r19DmgName';name.textContent=names[key]?label(...names[key]):(key.startsWith('source_')?key.slice(7).replaceAll('_',' '):key);
   const track=document.createElement('span');track.className='r19DmgTrack';const fill=document.createElement('i');fill.className='r19DmgFill';
   const pct=rawTotal>0?dmg/rawTotal*100:0;fill.style.width=Math.min(100,pct).toFixed(2)+'%';track.appendChild(fill);
   const value=document.createElement('span');value.className='r19DmgAmount';value.textContent=Math.round(dmg).toLocaleString();
@@ -6257,7 +8781,7 @@ function offerZoneOrgan(s){
   if(ended)return;const base=zoneOrganFor(s);if(!base)return;if(hasOrgan(base.id)){dnaTotal+=22;flash(base.name+' ALREADY IMPLANTED · DNA +22',900);updateHUD();return;}
   rewardChoosing=true;armChoiceInput(240);$('rewardTitle').textContent='ZONE BIO-ORGAN';$('rewardSource').textContent=zoneEventDef(s).site+' · ANOMALY EXTRACT';
   const zr=(meta.stage||1)>=8&&Math.random()<.38?'epic':'rare',zonePick={...base,rarity:zr,power:ORGAN_RARITY[zr].mult};const currentIds=new Set(Object.values(organSlots).filter(Boolean).map(x=>x.id));const normal=BIO_ORGANS.filter(x=>!x.zoneExclusive&&!currentIds.has(x.id)).sort(()=>Math.random()-.5);let picks=[zonePick];for(const x of normal){if(picks.length>=3)break;if(!picks.some(p=>p.id===x.id))picks.push(rollOrgan(x));}
-  const wrap=$('rewardCards');wrap.innerHTML='';for(const o of picks){const old=organSlots[o.slot],b=document.createElement('button');b.type='button';b.className='rewardCard organCard '+o.slot+' '+(o.rarity||'common');const ri=ORGAN_RARITY[o.rarity]||ORGAN_RARITY.common;b.innerHTML=`<div class="rewardIcon">${o.icon}</div><div class="organRarity ${o.rarity}">${o===zonePick?'ZONE EXCLUSIVE · ':''}${ri.name} ×${o.power.toFixed(2)}</div><div class="rewardTitle">${o.name}</div><div class="rewardTag">${old?'REPLACE · '+old.name:o.tag}</div>`;b.onclick=()=>{if(!choiceInputReady())return;equipOrgan(o);rewardChoosing=false;$('rewardOverlay').style.display='none';addXP(0);combatGrace(.6);};wrap.appendChild(b);} $('rewardOverlay').style.display='flex';
+  const wrap=$('rewardCards');wrap.innerHTML='';for(const o of picks){const old=organSlots[o.slot],b=document.createElement('button');b.type='button';b.className='rewardCard organCard '+o.slot+' '+(o.rarity||'common');const ri=ORGAN_RARITY[o.rarity]||ORGAN_RARITY.common;b.innerHTML=`<div class="rewardIcon">${o.icon}</div><div class="organRarity ${o.rarity}">${o===zonePick?'ZONE EXCLUSIVE · ':''}${ri.name} ×${o.power.toFixed(2)}</div><div class="rewardTitle">${o.name}</div><div class="rewardTag">${old?'REPLACE · '+old.name:o.tag}</div>`;b.onclick=()=>{if(!rewardCardTapReadyGP14(b,wrap))return;b.disabled=true;equipOrgan(o);rewardChoosing=false;$('rewardOverlay').style.display='none';addXP(0);combatGrace(.6);};wrap.appendChild(b);} $('rewardOverlay').style.display='flex';
 }
 function queueZoneOrganReward(s,attempt=0){if(ended)return;if(choosing||rewardChoosing||directorMajorActive()){if(attempt<24)setTimeout(()=>queueZoneOrganReward(s,attempt+1),260);return;}offerZoneOrgan(s);}
 
@@ -6387,7 +8911,7 @@ function showIntroSplash(action){
   intro.focus?.();
 }
 function launchRunIntro(nextAction){primeAudio();showIntroSplash(nextAction);}
-function returnToHome(tab='battle'){$('artHudV417').hidden=true;running=false;paused=false;choosing=false;rewardChoosing=false;app.classList.remove('combat','hudBoss');resize();$('pauseOverlay').style.display='none';$('settingsOverlay').style.display='none';$('endOverlay').style.display='none';$('routeOverlay').style.display='none';$('blueprintOverlay').style.display='none';$('memoryOverlay').style.display='none';$('codexOverlay').style.display='none';$('levelOverlay').style.display='none';$('masteryOverlay').style.display='none';$('rewardOverlay').style.display='none';$('hud').style.display='none';$('parts').style.display='none';$('organHud').style.display='none';$('flowBadge').style.display='none';$('pauseBtn').style.display='none';if($('farmRouteBadge'))$('farmRouteBadge').style.display='none';$('joyBase').style.display='none';$('dash').style.display='none';$('ability').style.display='none';$('bossbar').style.display='none';$('bossbar').classList.remove('finalBossHUD','eliteBossHUD','nemesisBossHUD');$('bossPhaseStrip').style.display='none';$('bossIntentBadge').classList.remove('danger');$('bossIntro').classList.remove('show');$('bossIntro').style.display='none';$('bossIntentBadge').style.display='none';$('counterBadge').style.display='none';$('evasionBadge').style.display='none';$('v100Milestone').style.display='none';$('poster').style.display='flex';setHomeTab(tab);updateLab();}
+function returnToHome(tab='battle'){if(typeof gp14RewardRunEpoch==='number')gp14RewardRunEpoch++;$('artHudV417').hidden=true;running=false;paused=false;choosing=false;rewardChoosing=false;app.classList.remove('combat','hudBoss');resize();$('pauseOverlay').style.display='none';$('settingsOverlay').style.display='none';$('endOverlay').style.display='none';$('routeOverlay').style.display='none';$('blueprintOverlay').style.display='none';$('memoryOverlay').style.display='none';$('codexOverlay').style.display='none';$('levelOverlay').style.display='none';$('masteryOverlay').style.display='none';$('rewardOverlay').style.display='none';$('hud').style.display='none';$('parts').style.display='none';$('organHud').style.display='none';$('flowBadge').style.display='none';$('pauseBtn').style.display='none';if($('farmRouteBadge'))$('farmRouteBadge').style.display='none';$('joyBase').style.display='none';$('dash').style.display='none';$('ability').style.display='none';$('bossbar').style.display='none';$('bossbar').classList.remove('finalBossHUD','eliteBossHUD','nemesisBossHUD');$('bossPhaseStrip').style.display='none';$('bossIntentBadge').classList.remove('danger');$('bossIntro').classList.remove('show');$('bossIntro').style.display='none';$('bossIntentBadge').style.display='none';$('counterBadge').style.display='none';$('evasionBadge').style.display='none';$('v100Milestone').style.display='none';$('poster').style.display='flex';setHomeTab(tab);updateLab();}
 $('homeSpecimenTab').onclick=()=>setHomeTab('specimen');$('homeLabTab').onclick=()=>setHomeTab('lab');$('start').onclick=()=>{primeAudio();startOrganRunV598()};$('runBack').onclick=()=>{primeAudio();$('endOverlay').style.display='none';reset()};$('restart').onclick=()=>{primeAudio();startOrganRunV598()};$('settingsBtn').onclick=()=>openSettings();$('settingsClose').onclick=()=>closeSettings();$('pauseSettings').onclick=()=>openSettings();$('memoryBtn').onclick=()=>{renderMemoryArchive();$('memoryOverlay').style.display='flex'};$('memoryClose').onclick=()=>{$('memoryOverlay').style.display='none'};$('memoryNone').onclick=()=>{meta.activeMemory='none';saveMeta();renderMemoryArchive();updateLab();};$('codexBtn').onclick=()=>{renderCodex();$('codexOverlay').style.display='flex'};$('codexClose').onclick=()=>{$('codexOverlay').style.display='none'};$('labReturn').onclick=()=>returnToHome('lab');$('dash').onpointerdown=e=>{e.preventDefault();dash()};$('ability').onpointerdown=e=>{e.preventDefault();originActive()};for(const id of ['homeSound','pauseSound'])$(id).onclick=()=>toggleFeedback('sound');for(const id of ['homeHaptic','pauseHaptic'])$(id).onclick=()=>toggleFeedback('haptic');for(const id of ['homeShake','pauseShake'])$(id).onclick=()=>toggleFeedback('shake');$('setSound').onclick=()=>toggleSetting('sound');$('setHaptic').onclick=()=>toggleSetting('haptic');$('setShake').onclick=()=>toggleSetting('shake');$('setFlash').onclick=()=>toggleSetting('flash');$('setMotion').onclick=()=>toggleSetting('motion');$('setDamageText').onclick=()=>toggleSetting('damageText');$('setContrast').onclick=()=>toggleSetting('contrast');$('setGraphics').onclick=()=>toggleSetting('graphics');$('setPerfInfo').onclick=()=>toggleSetting('perfInfo');$('exportSave').onclick=()=>exportSaveData();$('importSave').onclick=()=>importSaveData();$('resetSave').onclick=()=>resetProgressSafe();refreshFeedbackControls();refreshSettingsPanel();applyAccessibilitySettings();updateLab();$('introSplash').onclick=()=>fadeOutIntroAndContinue();$('introSplash').onpointerdown=e=>{if(e.target=== $('introSplash')) e.preventDefault();};$('introSplash').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fadeOutIntroAndContinue();}};setTimeout(()=>{$('introSplash').focus?.();},0);
 $('pauseBtn').onclick=()=>{if(choosing||ended)return;paused=true;refreshFeedbackControls();$('pauseOverlay').style.display='flex'};$('resume').onclick=()=>{paused=false;$('pauseOverlay').style.display='none';combatGrace(.40)};$('homeFromPause').onclick=()=>returnToHome('battle');$('restartRun').onclick=()=>{running=false;paused=false;$('pauseOverlay').style.display='none';startOrganRunV598()};$('quit').onclick=()=>returnToHome('battle');
 addEventListener('keydown',e=>{keys[e.key]=true;keys[e.key.toLowerCase()]=true;if(e.code==='Space'){e.preventDefault();dash()}if(e.key.toLowerCase()==='e'){e.preventDefault();originActive()}if(e.key==='Escape'){if($('settingsOverlay').style.display==='flex'){closeSettings();return}if(running&&!choosing){paused=!paused;$('pauseOverlay').style.display=paused?'flex':'none';last=performance.now()}}});addEventListener('keyup',e=>{keys[e.key]=false;keys[e.key.toLowerCase()]=false});
@@ -6604,8 +9128,8 @@ function gpuEnemyVisualV426(e){
  if(e._gpuPoseStampV437===simFrame&&e._gpuPoseTimeV437===t)return e._gpuPoseV437;
  const size=gpuEnemyBaseSizeV426(e),bob=Math.sin(t*4+e.x*.01+e.y*.01)*.7,spawnBase=e.waveMarked?.42:.28,material=clamp(1-(e.spawnFx||0)/spawnBase,0,1);let visualScale=.72+.28*material,visualAlpha=.30+.70*material;if(bossDangerFocus)visualAlpha*=.68;
  const moveSpeed=Math.hypot(e.vx||0,e.vy||0),moveBlend=clamp(moveSpeed/Math.max(40,e.spd||60),0,1),gait=Math.sin(t*(enemyCombatTypeV596(e.type)==='runner'?13:enemyCombatTypeV596(e.type)==='brute'?6.2:8.5)+(e.animPhase||0)),hitKick=clamp((e.bodyKick||0)/.12,0,1),charging=(e.burst||0)>0||e.dashPrep>0;
- let sx=1+moveBlend*.035*Math.cos(t*9+(e.animPhase||0)),sy=1-moveBlend*.025*Math.cos(t*9+(e.animPhase||0));if(enemyCombatTypeV596(e.type)==='runner'&&charging){sx*=.80;sy*=1.28}if(e.telegraphing==='bruteSlam'||e.telegraphing==='alphaSlam'){sx*=1.14;sy*=.86}if(e.telegraphing==='frostLine'||e.telegraphing==='omegaPool'){sx*=.94;sy*=1.08}visualScale*=1+hitKick*.035;
- const actual=size*visualScale*(e.hit>0?1.045:1),flip=player.x<e.x?-1:1;const visual={size:actual,rot:gait*moveBlend*.025,sx:sx*flip,sy,alpha:(e.hit?0.97:1)*visualAlpha,bob:bob+gait*moveBlend*.55,material};
+ let sx=1+moveBlend*.035*Math.cos(t*9+(e.animPhase||0)),sy=1-moveBlend*.025*Math.cos(t*9+(e.animPhase||0));if(enemyCombatTypeV596(e.type)==='runner'&&charging){sx*=.80;sy*=1.28}if(e.telegraphing==='bruteSlam'||e.telegraphing==='alphaSlam'){sx*=1.14;sy*=.86}if(e.telegraphing==='frostLine'||e.telegraphing==='omegaPool'){sx*=.94;sy*=1.08}visualScale*=(((e.type==='brute'&&ordinaryBasicSelectedV698(e))||(spitterUserAttackVisualV705(e)||symbioteUserAttackVisualV709(e)))?1:(1+hitKick*.035));
+ const actual=size*visualScale*((e.hit>0&&!ordinaryHitReaction(e)&&!((e.type==='brute'&&ordinaryBasicSelectedV698(e))||(spitterUserAttackVisualV705(e)||symbioteUserAttackVisualV709(e))))?1.045:1),flip=player.x<e.x?-1:1;const visual={size:actual,rot:gait*moveBlend*.025,sx:sx*flip,sy,alpha:enemyHitAlpha(e)*visualAlpha,bob:bob+gait*moveBlend*.55,material};
  e._gpuPoseStampV437=simFrame;e._gpuPoseTimeV437=t;e._gpuPoseV437=visual;return visual;
 }
 function makeEnemyAtlasV426(shadow=false){
@@ -6634,8 +9158,8 @@ precision highp float;layout(location=0)in vec2 a_pos;layout(location=1)in vec2 
 precision mediump float;uniform sampler2D u_tex;in vec2 v_uv;in float v_alpha;out vec4 outColor;void main(){vec4 c=texture(u_tex,v_uv);outColor=vec4(c.rgb,c.a*v_alpha);}`;const pr=gl.createProgram();gl.attachShader(pr,compileShaderV426(gl,gl.VERTEX_SHADER,vs));gl.attachShader(pr,compileShaderV426(gl,gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error('V426 link: '+gl.getProgramInfoLog(pr));
  const vao=gl.createVertexArray();gl.bindVertexArray(vao);const q=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,q);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-.5,-.5,.5,-.5,-.5,.5,.5,.5]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
  const ib=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferData(gl.ARRAY_BUFFER,gpuEnemyInstanceV426.byteLength,gl.DYNAMIC_DRAW);const stride=11*4;let off=0;for(const [loc,n] of [[1,2],[2,1],[3,1],[4,2],[5,1],[6,4]]){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,stride,off);gl.vertexAttribDivisor(loc,1);off+=n*4;}
- gl.bindVertexArray(null);const body=makeEnemyAtlasV426(false),shadow=makeEnemyAtlasV426(true),fx=makeEnemyFXAtlasV426();function texFrom(src){const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);return tx}
- gpuEnemyBatchCanvasV426=c;gpuEnemyBatchGLV426=gl;gpuEnemyBatchProgramV426=pr;gpuEnemyBatchBufferV426=ib;gpuEnemyBatchVAOV426=vao;gpuEnemyBatchUResV426=gl.getUniformLocation(pr,'u_res');gpuEnemyBatchUTexV426=gl.getUniformLocation(pr,'u_tex');gpuEnemyBodyTextureV426=texFrom(body.canvas);gpuEnemyShadowTextureV426=texFrom(shadow.canvas);gpuEnemyFXTextureV426=texFrom(fx.canvas);gpuEnemyAtlasUVV426=body.uv;gpuEnemyShadowUVV426=shadow.uv;gpuEnemyFXUVV426=fx.uv;gpuEnemyFXMetaV426=fx.meta;gpuEnemyBatchReadyV426=true;return true;}catch(err){console.warn('V426 WebGL batch disabled',err);gpuEnemyBatchReadyV426=false;gpuEnemyBatchEnabledV426=false;return false;}
+ gl.bindVertexArray(null);const body=makeEnemyAtlasV426(false),shadow=makeEnemyAtlasV426(true),fx=makeEnemyFXAtlasV426();let basicAtlasV698=null;try{if(ordinaryBasicEnabledV698)basicAtlasV698=buildBasicAttackAtlasesV698()}catch(err){console.warn('V698 attack atlas unavailable',err)}function texFrom(src){const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);return tx}
+ gpuEnemyBatchCanvasV426=c;gpuEnemyBatchGLV426=gl;gpuEnemyBatchProgramV426=pr;gpuEnemyBatchBufferV426=ib;gpuEnemyBatchVAOV426=vao;gpuEnemyBatchUResV426=gl.getUniformLocation(pr,'u_res');gpuEnemyBatchUTexV426=gl.getUniformLocation(pr,'u_tex');gpuEnemyBodyTextureV426=texFrom(body.canvas);gpuEnemyShadowTextureV426=texFrom(shadow.canvas);gpuEnemyFXTextureV426=texFrom(fx.canvas);gpuEnemyAtlasUVV426=body.uv;gpuEnemyShadowUVV426=shadow.uv;gpuEnemyFXUVV426=fx.uv;gpuEnemyFXMetaV426=fx.meta;basicAttackBodyTextureV698=basicAttackShadowTextureV698=null;basicAttackBodyUVV698={};basicAttackShadowUVV698={};basicAttackShadowRatioV698={};if(basicAtlasV698){try{basicAttackBodyTextureV698=texFrom(basicAtlasV698.body);basicAttackShadowTextureV698=texFrom(basicAtlasV698.shadow);basicAttackBodyUVV698=basicAtlasV698.bodyUV;basicAttackShadowUVV698=basicAtlasV698.shadowUV;basicAttackShadowRatioV698=basicAtlasV698.ratios}catch(err){basicAttackBodyTextureV698=basicAttackShadowTextureV698=null;console.warn('V698 GPU attack texture unavailable',err)}}gpuEnemyBatchReadyV426=true;return true;}catch(err){console.warn('V426 WebGL batch disabled',err);gpuEnemyBatchReadyV426=false;gpuEnemyBatchEnabledV426=false;return false;}
 }
 function gpuNormalEnemyV426(e){return !!(e&&!e.dead&&!e.finalBoss&&!e.elite&&!e.nemesis&&!e.zoneElite);}
 function ensureEnemyGpuCapacityV634(required){
@@ -6648,8 +9172,8 @@ function gpuWriteInstanceV426(n,x,y,size,rot,sx,sy,alpha,uv){ensureEnemyGpuCapac
 function gpuDrawInstancesV426(texture,n){if(!n)return;const gl=gpuEnemyBatchGLV426;gl.bindBuffer(gl.ARRAY_BUFFER,gpuEnemyBatchBufferV426);gl.bufferSubData(gl.ARRAY_BUFFER,0,gpuEnemyInstanceV426.subarray(0,n*11));gl.bindTexture(gl.TEXTURE_2D,texture);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);}
 function renderEnemyBatchV426(mode){
  if(!gpuEnemyBatchEnabledV426||!gpuEnemyBatchReadyV426)return false;const gl=gpuEnemyBatchGLV426,c=gpuEnemyBatchCanvasV426,pw=Math.max(1,Math.round(W*DPR)),ph=Math.max(1,Math.round(H*DPR));if(c.width!==pw||c.height!==ph){c.width=pw;c.height=ph;}gl.viewport(0,0,pw,ph);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
- const view=cameraRect(150),camX=cameraLeft(),camY=cameraTop(),uvs=mode==='shadow'?gpuEnemyShadowUVV426:gpuEnemyAtlasUVV426;let n=0;for(let i=0;i<enemies.length;i++){const e=enemies[i];if(!gpuNormalEnemyV426(e)||e.x<view.l||e.x>view.r||e.y<view.t||e.y>view.b)continue;const uv=uvs[mode==='shadow'?enemyAppearanceKeyV516(e):monsterGpuKeyV577(e)];if(!uv)continue;const v=gpuEnemyVisualV426(e),img=renderedEnemy(e);let size=v.size,y=e.y+v.bob,alpha=v.alpha,sx=v.sx,sy=v.sy,rot=v.rot;if(mode==='shadow'){const sh=enemyShadowSpriteV425(img);if(!sh)continue;size=v.size*(sh.side/sh.D);y=e.y;alpha=v.material;}n=gpuWriteInstanceV426(n,e.x-camX,y-camY,size,rot,sx,sy,alpha,uv);}
- gl.useProgram(gpuEnemyBatchProgramV426);gl.bindVertexArray(gpuEnemyBatchVAOV426);gl.uniform2f(gpuEnemyBatchUResV426,W,H);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(gpuEnemyBatchUTexV426,0);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gpuDrawInstancesV426(mode==='shadow'?gpuEnemyShadowTextureV426:gpuEnemyBodyTextureV426,n);
+ const view=cameraRect(150),camX=cameraLeft(),camY=cameraTop(),uvs=mode==='shadow'?gpuEnemyShadowUVV426:gpuEnemyAtlasUVV426;let n=0;for(let i=0;i<enemies.length;i++){const e=enemies[i];if(!gpuNormalEnemyV426(e)||e.x<view.l||e.x>view.r||e.y<view.t||e.y>view.b)continue;if(gpuBasicAttackKeyV698(e))continue;const key=mode==='shadow'?monsterShadowGpuKeyV697(e):monsterGpuKeyV577(e),uv=uvs[key];if(!uv){if(mode==='shadow')return false;continue;}const v=gpuEnemyVisualV426(e);let x=e.x+(v._basicShiftXV698||0),size=v.size,y=e.y+v.bob,alpha=v.alpha,sx=v.sx,sy=v.sy,rot=v.rot;if(mode==='shadow'){size=v.size*gpuShadowRatioV439[key];const anchorV693=enemyShadowGroundV693(e,v.size,rot,sx,sy,v.bob);x=anchorV693.x+(v._basicShiftXV698||0);y=anchorV693.y;alpha=v.material;}n=gpuWriteInstanceV426(n,x-camX,y-camY,size,rot,sx,sy,alpha,uv);}
+ gl.useProgram(gpuEnemyBatchProgramV426);gl.bindVertexArray(gpuEnemyBatchVAOV426);gl.uniform2f(gpuEnemyBatchUResV426,W,H);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(gpuEnemyBatchUTexV426,0);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gpuDrawInstancesV426(mode==='shadow'?gpuEnemyShadowTextureV426:gpuEnemyBodyTextureV426,n);n=0;for(const e of enemies){if(!gpuNormalEnemyV426(e)||e.x<view.l||e.x>view.r||e.y<view.t||e.y>view.b)continue;const key=gpuBasicAttackKeyV698(e);if(!key)continue;const v=gpuEnemyVisualV426(e),uv=mode==='shadow'?basicAttackShadowUVV698[key]:basicAttackBodyUVV698[key];let x=e.x+(v._basicShiftXV698||0),y=e.y+v.bob,size=v.size,alpha=v.alpha;if(mode==='shadow'){const anchor=enemyShadowGroundV693(e,v.size,v.rot,v.sx,v.sy,v.bob);x=anchor.x+(v._basicShiftXV698||0);y=anchor.y;size*=basicAttackShadowRatioV698[key]*basicAttackFrameScaleV698(key);alpha=v.material;}else{const extra=basicAttackBodyExtraV698(key,v);x+=extra.x;y+=extra.y;size*=extra.scale;}n=gpuWriteInstanceV426(n,x-camX,y-camY,size,v.rot,v.sx,v.sy,alpha,uv);}gpuDrawInstancesV426(mode==='shadow'?basicAttackShadowTextureV698:basicAttackBodyTextureV698,n);
  if(mode==='body'){
   n=0;const clarity=combatClarityLevel();
   const push=(key,e,css,alpha,rot=0,sx=1,sy=1)=>{const uv=gpuEnemyFXUVV426[key],m=gpuEnemyFXMetaV426[key];if(!uv||!m)return;n=gpuWriteInstanceV426(n,e.x-camX,e.y-camY,css,rot,sx,sy,alpha,uv);};
@@ -6668,7 +9192,7 @@ function renderEnemyBatchV426(mode){
 }
 function compositeEnemyBatchV426(mode){if(!renderEnemyBatchV426(mode))return false;ctx.drawImage(gpuEnemyBatchCanvasV426,cameraLeft(),cameraTop(),W,H);return true;}
 const _drawWorldShadowsV426=drawWorldShadowsV421;
-drawWorldShadowsV421=function(){if(!(gpuEnemyBatchEnabledV426&&gpuEnemyBatchReadyV426))return _drawWorldShadowsV426();const v=cameraRect(140);compositeEnemyBatchV426('shadow');for(const e of enemies)if(!e.dead&&(e.finalBoss||e.elite||e.nemesis||e.zoneElite)&&e.x>=v.l&&e.x<=v.r&&e.y>=v.t&&e.y<=v.b)drawEnemy(e,true);drawPlayer(true);};
+drawWorldShadowsV421=function(){if(!(gpuEnemyBatchEnabledV426&&gpuEnemyBatchReadyV426))return _drawWorldShadowsV426();const v=cameraRect(140);if(!compositeEnemyBatchV426('shadow'))return _drawWorldShadowsV426();for(const e of enemies)if(!e.dead&&(e.finalBoss||e.elite||e.nemesis||e.zoneElite)&&e.x>=v.l&&e.x<=v.r&&e.y>=v.t&&e.y<=v.b)drawEnemy(e,true);drawPlayer(true);};
 function toggleGpuBatchV426(){if(!gpuEnemyBatchReadyV426){gpuEnemyBatchEnabledV426=false;const b=document.getElementById('stressGpuV426');if(b)b.textContent='GPU BATCH · UNSUPPORTED';return;}gpuEnemyBatchEnabledV426=!gpuEnemyBatchEnabledV426;if(!gpuEnemyBatchEnabledV426&&gpuEnemyBatchGLV426){const gl=gpuEnemyBatchGLV426;gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}const b=document.getElementById('stressGpuV426');if(b)b.textContent='GPU BATCH · '+(gpuEnemyBatchEnabledV426&&gpuEnemyBatchReadyV426?'ON':'OFF');}
 function stressMaxBuildV426(){state.arm=state.mouth=state.tail=state.wing=state.leg=5;player.shoot=player.acid=player.tailCd=player.wingCd=player.legCd=0;updateHUD(true);}
 function stressBaseBuildV426(){state.arm=1;state.mouth=state.tail=state.wing=state.leg=0;evoState.arm=evoState.mouth=evoState.tail=evoState.wing=evoState.leg=false;player.shoot=player.acid=player.tailCd=player.wingCd=player.legCd=0;updateHUD(true);}
@@ -6718,8 +9242,22 @@ function pollGpuTimersV428(){
 }
 const gpuTimerEveryV437={shadow:0,body:0};
 function withGpuTimerV428(kind,fn){const gl=gpuEnemyBatchGLV426,ext=gpuTimerExtV428;if(!gl||!ext){fn();return;}
- // Every eighth sample keeps the GPU HUD meaningful without creating driver queries twice per frame.
- if((++gpuTimerEveryV437[kind]%8)!==0){fn();return;}pollGpuTimersV428();let q=null;try{q=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,q);fn();gl.endQuery(ext.TIME_ELAPSED_EXT);gpuTimerQueriesV428.push({q,kind});if(gpuTimerQueriesV428.length>8){const old=gpuTimerQueriesV428.shift();try{gl.deleteQuery(old.q)}catch(_){}}}catch(_){try{gl.endQuery(ext.TIME_ELAPSED_EXT)}catch(__){};if(q)try{gl.deleteQuery(q)}catch(__){}}
+ // Sample one of every eight draws, but never allow timing instrumentation
+ // to hide an actual render failure: the Canvas2D visibility guard needs it.
+ if((++gpuTimerEveryV437[kind]%8)!==0){fn();return;}pollGpuTimersV428();
+ let q=null,started=false;
+ try{q=gl.createQuery();if(q){gl.beginQuery(ext.TIME_ELAPSED_EXT,q);started=true;}}
+ catch(_){if(q)try{gl.deleteQuery(q)}catch(__){}q=null;}
+ // Query creation failure disables THIS timing sample, not the draw itself.
+ try{fn();}catch(err){
+  if(started)try{gl.endQuery(ext.TIME_ELAPSED_EXT)}catch(_){}
+  if(q)try{gl.deleteQuery(q)}catch(_){}
+  throw err;
+ }
+ if(started){try{
+  gl.endQuery(ext.TIME_ELAPSED_EXT);gpuTimerQueriesV428.push({q,kind});
+  if(gpuTimerQueriesV428.length>8){const stale=gpuTimerQueriesV428.shift();try{gl.deleteQuery(stale.q)}catch(_){}}
+ }catch(_){if(q)try{gl.deleteQuery(q)}catch(__){}}}
 }
 function attachGpuContextRecoveryV428(c){if(!c||c._v428Recovery)return;c._v428Recovery=true;c.addEventListener('webglcontextlost',e=>{e.preventDefault();gpuContextLostV428=true;gpuWorldReadyV428=false;gpuEnemyBatchReadyV426=false;const b=document.getElementById('stressGpuV426');if(b)b.textContent='GPU BATCH · RECOVERING';});c.addEventListener('webglcontextrestored',()=>{gpuContextLostV428=false;setTimeout(()=>{try{const ok=initEnemyWebGLV426();if(ok&&initEnemyWebGLV428()){gpuEnemyBatchEnabledV426=gpuBatchWantedV428;queueViewportPaintV609();const b=document.getElementById('stressGpuV426');if(b)b.textContent='GPU BATCH · '+(gpuEnemyBatchEnabledV426?'ON':'OFF');}}catch(_){gpuEnemyBatchEnabledV426=false;}},40);});}
 function initEnemyWebGLV428(){
@@ -6758,12 +9296,27 @@ function renderWorldSceneV428(){
   gl.disable(gl.DEPTH_TEST);gl.depthMask(false);let n=buildFxInstancesV428('under',camX,camY);gpuDrawWorldV428(gpuEnemyFXTextureV426,n);
   // Exact Y-depth for static structures + normal enemies in one depth buffer.
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);n=0;for(let i=0;i<visibleStructuresV428.length;i++){const p=visibleStructuresV428[i],uv=gpuStructureUVV428[p.asset];if(!uv)continue;const b=structureBoxV419(p),depth=clamp((p.y-camY)/Math.max(1,H),0,1);n=gpuWriteWorldV428(n,p.x-camX,p.y-b.h*.5-camY,p.size,0,b.w/p.size,b.h/p.size,1,uv,depth);}gpuDrawWorldV428(gpuStructureTextureV428,n);
-  n=0;for(let i=0;i<visibleNormalsV428.length;i++){const e=visibleNormalsV428[i],uv=gpuEnemyAtlasUVV426[monsterGpuKeyV577(e)];if(!uv)continue;const v=gpuEnemyVisualV426(e),depth=clamp((e.y+e.r-camY)/Math.max(1,H),0,1);n=gpuWriteWorldV428(n,e.x-camX,e.y+v.bob-camY,v.size,v.rot,v.sx,v.sy,v.alpha,uv,depth);}gpuDrawWorldV428(gpuEnemyBodyTextureV426,n);
+  n=0;for(let i=0;i<visibleNormalsV428.length;i++){const e=visibleNormalsV428[i];if(gpuBasicAttackKeyV698(e))continue;const uv=gpuEnemyAtlasUVV426[monsterGpuKeyV577(e)];if(!uv)continue;const v=gpuEnemyVisualV426(e),depth=clamp((e.y+e.r-camY)/Math.max(1,H),0,1);n=gpuWriteWorldV428(n,e.x+(v._basicShiftXV698||0)-camX,e.y+v.bob-camY,v.size,v.rot,v.sx,v.sy,v.alpha,uv,depth);}gpuDrawWorldV428(gpuEnemyBodyTextureV426,n);n=0;for(let i=0;i<visibleNormalsV428.length;i++){const e=visibleNormalsV428[i],key=gpuBasicAttackKeyV698(e);if(!key)continue;const uv=basicAttackBodyUVV698[key],v=gpuEnemyVisualV426(e),depth=clamp((e.y+e.r-camY)/Math.max(1,H),0,1);const extra=basicAttackBodyExtraV698(key,v);n=gpuWriteWorldV428(n,e.x+(v._basicShiftXV698||0)+extra.x-camX,e.y+v.bob+extra.y-camY,v.size*extra.scale,v.rot,v.sx,v.sy,v.alpha,uv,depth);}gpuDrawWorldV428(basicAttackBodyTextureV698,n);
   // Barrier/priority overlays sit over their own body but stay behind a nearer structure.
   gl.depthMask(false);n=buildFxInstancesV428('over',camX,camY);gpuDrawWorldV428(gpuEnemyFXTextureV426,n);gl.depthMask(true);gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);gl.flush();});return true;
 }
-function compositeWorldSceneV428(){prepareVisibleV428();if(!visibleNormalsV428.length&&!visibleStructuresV428.length)return true;if(!renderWorldSceneV428())return false;ctx.drawImage(gpuEnemyBatchCanvasV426,cameraLeft(),cameraTop(),W,H);return true;}
-function renderEnemyShadowsV428(){if(!gpuEnemyBatchEnabledV426||!gpuEnemyBatchReadyV426||!gpuWorldReadyV428||gpuContextLostV428)return false;prepareVisibleV428();const gl=gpuEnemyBatchGLV426,camX=cameraLeft(),camY=cameraTop();withGpuTimerV428('shadow',()=>{setupWorldGpuStateV428();gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);let n=0;for(let i=0;i<visibleNormalsV428.length;i++){const e=visibleNormalsV428[i],appearanceV635=enemyAppearanceKeyV516(e),uv=gpuEnemyShadowUVV426[appearanceV635];if(!uv)continue;const v=gpuEnemyVisualV426(e),ratio=gpuShadowRatioV439[appearanceV635];if(!ratio)continue;n=gpuWriteWorldV428(n,e.x-camX,e.y-camY,v.size*ratio,v.rot,v.sx,v.sy,v.material,uv,.5);}gpuDrawWorldV428(gpuEnemyShadowTextureV426,n);gl.depthMask(true);gl.bindVertexArray(null);gl.flush();});return true;}
+function compositeWorldSceneV428(){
+ prepareVisibleV428();
+ if(!visibleNormalsV428.length&&!visibleStructuresV428.length)return true;
+ // V653: A normal enemy or structure without an atlas slot would be silently
+ // skipped by the GPU draw loops even when compositeWorldScene returned true.
+ // Use the complete Canvas2D frame instead of hiding one of the visible actors.
+ for(let i=0;i<visibleNormalsV428.length;i++){
+  if(!gpuEnemyAtlasUVV426[monsterGpuKeyV577(visibleNormalsV428[i])])return false;
+ }
+ for(let i=0;i<visibleStructuresV428.length;i++){
+  if(!gpuStructureUVV428[visibleStructuresV428[i].asset])return false;
+ }
+ if(!renderWorldSceneV428())return false;
+ ctx.drawImage(gpuEnemyBatchCanvasV426,cameraLeft(),cameraTop(),W,H);
+ return true;
+}
+function renderEnemyShadowsV428(){if(!gpuEnemyBatchEnabledV426||!gpuEnemyBatchReadyV426||!gpuWorldReadyV428||gpuContextLostV428)return false;prepareVisibleV428();for(const e of visibleNormalsV428)if(!monsterShadowGpuKeyV697(e))return false;const gl=gpuEnemyBatchGLV426,camX=cameraLeft(),camY=cameraTop();withGpuTimerV428('shadow',()=>{setupWorldGpuStateV428();gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);let n=0;for(let i=0;i<visibleNormalsV428.length;i++){const e=visibleNormalsV428[i];if(gpuBasicAttackKeyV698(e))continue;const key=monsterShadowGpuKeyV697(e),uv=gpuEnemyShadowUVV426[key],v=gpuEnemyVisualV426(e),ratio=gpuShadowRatioV439[key];const anchorV693=enemyShadowGroundV693(e,v.size,v.rot,v.sx,v.sy,v.bob);n=gpuWriteWorldV428(n,anchorV693.x+(v._basicShiftXV698||0)-camX,anchorV693.y-camY,v.size*ratio,v.rot,v.sx,v.sy,v.material,uv,.5);}gpuDrawWorldV428(gpuEnemyShadowTextureV426,n);n=0;for(let i=0;i<visibleNormalsV428.length;i++){const e=visibleNormalsV428[i],key=gpuBasicAttackKeyV698(e);if(!key)continue;const uv=basicAttackShadowUVV698[key],v=gpuEnemyVisualV426(e),ratio=basicAttackShadowRatioV698[key],anchor=enemyShadowGroundV693(e,v.size,v.rot,v.sx,v.sy,v.bob);n=gpuWriteWorldV428(n,anchor.x+(v._basicShiftXV698||0)-camX,anchor.y-camY,v.size*ratio*basicAttackFrameScaleV698(key),v.rot,v.sx,v.sy,v.material,uv,.5);}gpuDrawWorldV428(basicAttackShadowTextureV698,n);gl.depthMask(true);gl.bindVertexArray(null);gl.flush();});return true;}
 function compositeEnemyShadowsV428(){prepareVisibleV428();if(!visibleNormalsV428.length)return true;if(!renderEnemyShadowsV428())return false;ctx.drawImage(gpuEnemyBatchCanvasV426,cameraLeft(),cameraTop(),W,H);return true;}
 
 // Restore structure shadows that the first GPU prototype skipped, then batch normal-enemy shadows.
@@ -6965,17 +9518,21 @@ function flowDensityGradientV430(cx,cy){
  let gx=0,gy=0;for(let o=-1;o<=1;o++){const l=(cx-1>=0)?(densityCountV428[enemyCellIndexV425(cx-1,Math.max(0,Math.min(enemyRowsV425-1,cy+o)))]||0):0,r=(cx+1<enemyColsV425)?(densityCountV428[enemyCellIndexV425(cx+1,Math.max(0,Math.min(enemyRowsV425-1,cy+o)))]||0):0;gx+=l-r;const u=(cy-1>=0)?(densityCountV428[enemyCellIndexV425(Math.max(0,Math.min(enemyColsV425-1,cx+o)),cy-1)]||0):0,d=(cy+1<enemyRowsV425)?(densityCountV428[enemyCellIndexV425(Math.max(0,Math.min(enemyColsV425-1,cx+o)),cy+1)]||0):0;gy+=u-d;}
  if(!cache)cache=flowGradientCellsV439[idx]={gx:0,gy:0,stamp:-1};
  cache.gx=gx;cache.gy=gy;cache.stamp=densityStampV428;flowGradientMissV439++;return cache;}
-separateEnemiesSpatial=function(){
+separateEnemiesSpatial=function(dt=0){
  const live=Math.max(1,enemyLiveCountV425);if(!enemyGridV424.length)return;const cells=enemyGridV424.length;if(densityCountV428.length!==cells){densityCountV428.length=cells;densitySumXV428.length=cells;densitySumYV428.length=cells;}densityTouchedV428.length=0;
  for(let k=0;k<occupiedEnemyCellsV635.length;k++){const idx=occupiedEnemyCellsV635[k],b=enemyGridV424[idx];if(!b.length)continue;densityTouchedV428.push(idx);densityCountV428[idx]=b.length;let sx=0,sy=0;for(let q=0;q<b.length;q++){const z=b[q];if(!z||z.dead)continue;sx+=z.x;sy+=z.y;flowEnsureIdV430(z);}densitySumXV428[idx]=sx;densitySumYV428[idx]=sy;}
  const stride=live<150?1:live<420?2:live<850?3:4,phase=(densityPhaseV428++)%stride,stamp=++densityStampV428;densityMovedV428.length=0;
- for(let i=phase;i<enemies.length;i+=stride){const a=enemies[i];if(!a||a.dead)continue;const cx=Math.max(0,Math.min(enemyColsV425-1,Math.floor(a.x/ENEMY_CELL_V424))),cy=Math.max(0,Math.min(enemyRowsV425-1,Math.floor(a.y/ENEMY_CELL_V424)));let count=0;
+ for(let i=phase;i<enemies.length;i+=stride){const a=enemies[i];if(!a||a.dead||enemyHitPaused(a,t-dt))continue;const cx=Math.max(0,Math.min(enemyColsV425-1,Math.floor(a.x/ENEMY_CELL_V424))),cy=Math.max(0,Math.min(enemyRowsV425-1,Math.floor(a.y/ENEMY_CELL_V424)));let count=0;
   for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){const xx=cx+ox,yy=cy+oy;if(xx<0||yy<0||xx>=enemyColsV425||yy>=enemyRowsV425)continue;count+=densityCountV428[enemyCellIndexV425(xx,yy)]||0;}
   const majorA=flowIsMajorV429(a);if(count>(majorA?36:18)){
    const gr=flowDensityGradientV430(cx,cy),gl=Math.hypot(gr.gx,gr.gy),pdx=player.x-a.x,pdy=player.y-a.y,pdl=Math.hypot(pdx,pdy)||1,lane=flowLaneV429(a),tx=-pdy/pdl*lane,ty=pdx/pdl*lane,escape=(a._flowEscapeV429||0)>0?1:0;
    let gx=gl>.01?gr.gx/gl:tx,gy=gl>.01?gr.gy/gl:ty,pressure=Math.min(majorA?1.65:1.12,(majorA?.25:.10)+Math.max(0,count-(majorA?36:18))*(majorA?.019:.011));a.x+=gx*pressure+tx*pressure*(.18+escape*.58);a.y+=gy*pressure+ty*pressure*(.18+escape*.58);a._denStampV428=stamp;densityMovedV428.push(a);continue;
   }
-  let checks=0,checkCap=live<180?42:26;for(let oy=-1;oy<=1&&checks<checkCap;oy++)for(let ox=-1;ox<=1&&checks<checkCap;ox++){const bucket=enemyBucketV425(cx+ox,cy+oy);if(!bucket)continue;for(let q=0;q<bucket.length&&checks<checkCap;q++){const b=bucket[q];if(!b||b.dead||b===a||flowEnsureIdV430(b)<=flowEnsureIdV430(a))continue;checks++;let dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy,major=majorA||flowIsMajorV429(b),soft=major?.94:(live>260?.56:.69);if((a._flowEscapeV429||0)>0||(b._flowEscapeV429||0)>0)soft*=.74;const min=(a.r+b.r)*soft;if(d2>=min*min)continue;let d=Math.sqrt(d2);if(d<.001){const ang=(flowSeedV429(a)+flowSeedV429(b))*.5*TAU;dx=Math.cos(ang);dy=Math.sin(ang);d=1;}const overlap=min-d,push=overlap*(major?.40:.22),nx=dx/d,ny=dy/d,pa=flowPriorityV430(a),pb=flowPriorityV430(b),sum=pa+pb,ma=pb/sum,mb=pa/sum;a.x-=nx*push*ma;a.y-=ny*push*ma;b.x+=nx*push*mb;b.y+=ny*push*mb;if(a._denStampV428!==stamp){a._denStampV428=stamp;densityMovedV428.push(a);}if(b._denStampV428!==stamp){b._denStampV428=stamp;densityMovedV428.push(b);}}
+  let checks=0,checkCap=live<180?42:26;for(let oy=-1;oy<=1&&checks<checkCap;oy++)for(let ox=-1;ox<=1&&checks<checkCap;ox++){const bucket=enemyBucketV425(cx+ox,cy+oy);if(!bucket)continue;for(let q=0;q<bucket.length&&checks<checkCap;q++){const b=bucket[q];if(!b||b.dead||b===a||flowEnsureIdV430(b)<=flowEnsureIdV430(a))continue;checks++;let dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy,major=majorA||flowIsMajorV429(b),soft=major?.94:(live>260?.56:.69);if((a._flowEscapeV429||0)>0||(b._flowEscapeV429||0)>0)soft*=.74;const min=(a.r+b.r)*soft;if(d2>=min*min)continue;let d=Math.sqrt(d2);if(d<.001){const ang=(flowSeedV429(a)+flowSeedV429(b))*.5*TAU;dx=Math.cos(ang);dy=Math.sin(ang);d=1;}const overlap=min-d,push=overlap*(major?.40:.22),nx=dx/d,ny=dy/d,pa=flowPriorityV430(a),pb=flowPriorityV430(b),sum=pa+pb,ma=pb/sum,mb=pa/sum;a.x-=nx*push*ma;a.y-=ny*push*ma;if(a._denStampV428!==stamp){a._denStampV428=stamp;densityMovedV428.push(a);}
+   if(!enemyHitPaused(b,t-dt)){
+    b.x+=nx*push*mb;b.y+=ny*push*mb;
+    if(b._denStampV428!==stamp){b._denStampV428=stamp;densityMovedV428.push(b);}
+   }}
   }
  }
  for(let i=0;i<densityMovedV428.length;i++)resolveTerrainBody(densityMovedV428[i],densityMovedV428[i].r);for(let i=0;i<densityTouchedV428.length;i++){const idx=densityTouchedV428[i];densityCountV428[idx]=0;densitySumXV428[idx]=densitySumYV428[idx]=0;}
@@ -6984,7 +9541,11 @@ separateEnemiesSpatial=function(){
 const updateStressPanelFlowBaseV430=updateStressPanelV424;
 updateStressPanelV424=function(force=false){updateStressPanelFlowBaseV430(force);const now=performance.now();if(!force&&now-flowPanelScanAtV430<240)return;flowPanelScanAtV430=now;let jam=0,esc=0;for(let i=0;i<enemies.length;i++){const e=enemies[i];if(!e||e.dead||flowIsMajorV429(e))continue;if((e._flowStuckV429||0)>.08)jam++;if((e._flowEscapeV429||0)>0)esc++;}flowJamExactV430=jam;flowEscapeExactV430=esc;const el=document.getElementById('stressStatsV424');if(el){el.textContent=el.textContent.replace(/ · JAM \d+ · ESC \d+/,` · JAM ${jam} · ESC ${esc}`);}}
 // Context-loss cleanup: stale timer queries from the old GL context must never be polled after restore.
-attachGpuContextRecoveryV428=function(c){if(!c||c._v429Recovery)return;c._v429Recovery=true;c.addEventListener('webglcontextlost',e=>{e.preventDefault();gpuContextLostV428=true;gpuWorldReadyV428=false;gpuEnemyBatchReadyV426=false;gpuTimerQueriesV428.length=0;gpuTimerExtV428=null;gpuShadowMsV428=gpuBodyMsV428=gpuTimeEMAV428=NaN;const b=document.getElementById('stressGpuV426');if(b)b.textContent='GPU BATCH · RECOVERING';});c.addEventListener('webglcontextrestored',()=>{gpuContextLostV428=false;gpuTimerQueriesV428.length=0;gpuTimerExtV428=null;gpuShadowMsV428=gpuBodyMsV428=gpuTimeEMAV428=NaN;setTimeout(()=>{try{const ok=initEnemyWebGLV426();if(ok&&initEnemyWebGLV428()){gpuEnemyBatchEnabledV426=gpuBatchWantedV428;queueViewportPaintV609();const b=document.getElementById('stressGpuV426');if(b)b.textContent='GPU BATCH · '+(gpuEnemyBatchEnabledV426?'ON':'OFF');}}catch(_){gpuEnemyBatchEnabledV426=false;}},40);});};
+attachGpuContextRecoveryV428=function(c){if(!c||c._v429Recovery)return;c._v429Recovery=true;c.addEventListener('webglcontextlost',e=>{e.preventDefault();gpuContextLostV428=true;gpuWorldReadyV428=false;gpuEnemyBatchReadyV426=false;gpuTimerQueriesV428.length=0;gpuTimerExtV428=null;gpuShadowMsV428=gpuBodyMsV428=gpuTimeEMAV428=NaN;const b=document.getElementById('stressGpuV426');if(b)b.textContent='GPU BATCH · RECOVERING';});c.addEventListener('webglcontextrestored',()=>{gpuContextLostV428=false;gpuTimerQueriesV428.length=0;gpuTimerExtV428=null;gpuShadowMsV428=gpuBodyMsV428=gpuTimeEMAV428=NaN;setTimeout(()=>{try{const ok=initEnemyWebGLV426();if(ok&&initEnemyWebGLV428()){gpuEnemyBatchEnabledV426=gpuBatchWantedV428;
+ // V650: a real WebGL restoration is a new recovery opportunity, even after
+ // the previous three composite probes were exhausted. Keep the user's OFF choice.
+ if(enemyIdleFallbackV646&&gpuBatchWantedV428){enemyGpuRetryFailuresV649=0;enemyGpuRetryAtV649=performance.now()+enemyGpuRetryDelaysV649[0];}
+ queueViewportPaintV609();const b=document.getElementById('stressGpuV426');if(b)b.textContent='GPU BATCH · '+(gpuEnemyBatchEnabledV426?'ON':'OFF');}}catch(_){gpuEnemyBatchEnabledV426=false;}},40);});};
 
 // Add crowd-health telemetry to the stress panel without adding expensive per-frame scans.
 const updateStressPanelBaseV429=updateStressPanelV424;
@@ -9901,27 +12462,36 @@ if(BIO_STEP13_V519.diagnostic)window.__EVOLVE_BIO_STEP13_QA__=BIO_STEP13_V519.di
 // ===== EVOLVE V519 · BIO TITAN STEP13 MAIN-GAME INTEGRATION END =====
 
 
-// ===== EVOLVE V523: PARTS UI ONLY BEGIN =====
-// No combat stats, weapon selection, growth rules or original assets are changed.
+// ===== EVOLVE V523: PARTS INVENTORY BEGIN =====
 const PARTS_ART_V523={"legs":"assets/632e378f81b2d63c65baad81d30ed405b75462e3027af78800ddce2e266160e2.png","back":"assets/198d9df4f803746333cd78058b0d5950b325f8336fad2789c03a36bf232bad77.png"};
 const PARTS_SLOTS_V523=[
  {id:'arm',ko:'주무장',en:'ARMS',icon:'M3 20 16 4l5 5L7 23M13 7l5 5M3 18l5 5'},
  {id:'head',ko:'두부',en:'HEAD',icon:'M5 17V9l7-6 7 6v8l-7 5ZM8 12h2m4 0h2M9 18h6'},
- {id:'skin',ko:'외피',en:'SKIN',icon:'m12 3 8 4-2 10-6 5-6-5L4 7ZM8 9l4 3 4-3'},
+ {id:'skin',ko:'코어',en:'CORE',icon:'m12 3 8 4-2 10-6 5-6-5L4 7ZM8 9l4 3 4-3'},
  {id:'legs',ko:'운동기관',en:'LEGS',icon:'m6 3 3 6-3 7-3 5h7M18 3l-3 6 3 7 3 5h-7'},
  {id:'back',ko:'등기관',en:'DORSAL',icon:'M12 8 5 3 2 11l7 7 3-4 3 4 7-7-3-8ZM12 8v14'},
  {id:'tail',ko:'후방기관',en:'TAIL',icon:'M4 20c12 4 16-5 14-11s-9-6-10-2 5 6 7 3M18 5l3-3-1 7'}
 ];
+const CORE_DEFAULT_V750='basic_red';
+const CORE_NAMES_EN_V750={
+ basic_red:'RED FLESH CORE',basic_purple:'VIOLET VEIN CORE',basic_blue:'BLUE ENERGY CORE',
+ basic_green:'GREEN TOXIN CORE',basic_bone:'PALE BONE CORE',basic_dark:'DARK MUTANT CORE',
+ premium_gold:'GOLDEN ROYAL CORE',premium_abyss:'ABYSS VIOLET CORE',
+ premium_pearl:'PEARL CELESTIAL CORE',premium_emerald:'EMERALD VENOM CORE',
+ premium_lava:'LAVA OBSIDIAN CORE',premium_rainbow:'RAINBOW MUTATION CORE'
+};
+const CORE_CATALOG_V750=(window.EVOLVE_DEX01?.createModel().core||[]).map(core=>({
+ id:core.id,slot:'skin',ko:core.name,en:CORE_NAMES_EN_V750[core.id]||core.name,rank:core.rarity,
+ art:core.cardImage
+}));
 const PARTS_CATALOG_V523=[
- {id:'arm_cannon',slot:'arm',ko:'생체 쌍포',en:'BIO CANNON',rank:'legendary',art:'capstone_apex/rail_organ'},
- {id:'arm_blades',slot:'arm',ko:'절단 쌍날',en:'RENDING BLADES',rank:'epic',art:'mutation_parts/arm_l3'},
+ {id:'arm_cannon',slot:'arm',ko:'생체총',en:'BIO CANNON',rank:'legendary',art:'capstone_apex/rail_organ'},
+ {id:'arm_blades',slot:'arm',ko:'절단칼',en:'RENDING BLADES',rank:'epic',art:'mutation_parts/arm_l3'},
  {id:'arm_electric',slot:'arm',ko:'전기총',en:'CHAIN LIGHTNING GUN',rank:'rare',art:'capstone_apex/rail_organ'},
  {id:'head_sensor',slot:'head',ko:'감각 갑각',en:'SENSORY PLATE',rank:'rare',art:'mutation_parts/mouth_l1'},
  {id:'head_fang',slot:'head',ko:'치열 갑각',en:'FANGED PLATE',rank:'epic',art:'mutation_parts/mouth_l3'},
  {id:'head_crown',slot:'head',ko:'군체 두관',en:'BROOD CROWN',rank:'legendary',art:'mutation_parts/mouth_l5'},
- {id:'skin_bastion',slot:'skin',ko:'중추 외피',en:'CORE CARAPACE',rank:'epic',art:'mutation_parts/core_l3'},
- {id:'skin_scale',slot:'skin',ko:'분절 외피',en:'SEGMENTED SKIN',rank:'common',art:'mutation_parts/core_l1'},
- {id:'skin_reactor',slot:'skin',ko:'융합 외피',en:'FUSED CARAPACE',rank:'legendary',art:'mutation_parts/core_l5'},
+ ...CORE_CATALOG_V750,
  {id:'legs_phase',slot:'legs',ko:'위상 관절',en:'PHASE JOINTS',rank:'rare',art:'parts:legs'},
  {id:'legs_chitin',slot:'legs',ko:'갑각 관절',en:'CHITIN JOINTS',rank:'common',art:'parts:legs'},
  {id:'legs_rush',slot:'legs',ko:'질주 관절',en:'RUSH JOINTS',rank:'epic',art:'parts:legs'},
@@ -9934,21 +12504,31 @@ const PARTS_CATALOG_V523=[
  {id:'tail_crescent',slot:'tail',ko:'초승 후갑',en:'CRESCENT SHEATH',rank:'legendary',art:'mutation_parts/tail_l5'}
 ];
 const PARTS_KEY_V523='EVOLVE_V575_TEST_PARTS_UI_V523';
-const PARTS_RANKS_V523={common:{n:0,ko:'일반',en:'COMMON'},rare:{n:1,ko:'희귀',en:'RARE'},epic:{n:2,ko:'영웅',en:'EPIC'},legendary:{n:3,ko:'전설',en:'LEGENDARY'}};
+const PARTS_RANKS_V523={common:{n:0,ko:'일반',en:'COMMON'},rare:{n:1,ko:'희귀',en:'RARE'},epic:{n:2,ko:'영웅',en:'EPIC'},legendary:{n:3,ko:'전설',en:'LEGENDARY'},basic:{n:0,ko:'기본',en:'BASIC'},premium:{n:4,ko:'프리미엄',en:'PREMIUM'}};
 const PARTS_DEFAULT_V523={arm:null,head:null,skin:null,legs:null,back:null,tail:null};
+// All supplied core appearances are available in Parts. The inventory is the source of truth for the equipped core.
+const CORE_IDS_V678=new Set([CORE_DEFAULT_V750,...CORE_CATALOG_V750.map(core=>core.id)]);
+function normalizeCoreInventoryV678(raw){
+ const equipped=CORE_IDS_V678.has(raw?.equipped)?raw.equipped:CORE_DEFAULT_V750;
+ const owned=Object.fromEntries([...CORE_IDS_V678].map(id=>[id,true]));
+ return {schema:1,equipped,owned};
+}
+
 let partsStateV523=loadPartsV523(),partsSelectedV523=null,partsFocusV523=null,partsToastTimerV523=0,partsRenderKeyV523='';
 function partsItemV523(id){return PARTS_CATALOG_V523.find(x=>x.id===id)||null;}
 function partsSlotV523(id){return PARTS_SLOTS_V523.find(x=>x.id===id)||null;}
 function partsTextV523(en,ko){return homeTextV522(en,ko);}
 function partsNameV523(item){return homeLanguageV522()==='ko'?item.ko:item.en;}
-function partsArtV523(item){return item.art==='parts:legs'?PARTS_ART_V523.legs:item.art==='parts:back'?PARTS_ART_V523.back:ASSET_SRC[item.art];}
+function partsArtV523(item){if(item?.slot==='skin')return item.art;const single={arm_cannon:'capstone_apex/rail_organ',arm_blades:'mutation_parts/arm_l3',arm_electric:'capstone_apex/rail_organ'};const art=single[item?.id]||item.art;return art==='parts:legs'?PARTS_ART_V523.legs:art==='parts:back'?PARTS_ART_V523.back:ASSET_SRC[art];}
 function loadPartsV523(){
- const out={schema:1,worn:{...PARTS_DEFAULT_V523},filter:'all',sort:'slot'};
+ const out={schema:1,worn:{...PARTS_DEFAULT_V523,skin:CORE_DEFAULT_V750},filter:'all',sort:'slot',coreV678:normalizeCoreInventoryV678(null)};
  try{
   const raw=localStorage.getItem(PARTS_KEY_V523);if(!raw)return out;
   const data=JSON.parse(raw);if(!data||typeof data!=='object'||data.schema!==1)return out;
+  out.coreV678=normalizeCoreInventoryV678(data.coreV678);
+  out.worn.skin=out.coreV678.equipped;
   if(data.worn&&typeof data.worn==='object')for(const slot of PARTS_SLOTS_V523){
-   if(!Object.prototype.hasOwnProperty.call(data.worn,slot.id))continue;
+   if(slot.id==='skin'||!Object.prototype.hasOwnProperty.call(data.worn,slot.id))continue;
    const savedId=data.worn[slot.id],id=savedId==='arm_lances'?'arm_electric':savedId,item=partsItemV523(id);out.worn[slot.id]=item&&item.slot===slot.id?item.id:null;
   }
   if(data.filter==='all'||partsSlotV523(data.filter))out.filter=data.filter;
@@ -9957,6 +12537,34 @@ function loadPartsV523(){
  return out;
 }
 function savePartsV523(){try{localStorage.setItem(PARTS_KEY_V523,JSON.stringify(partsStateV523));return true;}catch(_){return false;}}
+let coreEquipRequestV750=0;
+const CORE_INVENTORY_V678=Object.freeze({
+ snapshot(){
+  const value=partsStateV523.coreV678;
+  return {equipped:value.equipped,owned:{...value.owned}};
+ },
+ async equip(id){
+  if(!CORE_IDS_V678.has(id))return {ok:false,reason:'not-owned'};
+  const request=++coreEquipRequestV750;
+  let appearance;
+  try{appearance=await prepareBioCoreV750(id);}
+  catch(error){return {ok:false,reason:'art-load-failed'};}
+  if(request!==coreEquipRequestV750)return {ok:false,reason:'superseded'};
+  const old=partsStateV523.coreV678,previousSlot=partsStateV523.worn.skin;
+  partsStateV523.coreV678={...old,equipped:id};
+  partsStateV523.worn.skin=id;
+  if(!savePartsV523()){
+   partsStateV523.coreV678=old;
+   partsStateV523.worn.skin=previousSlot;
+   return {ok:false,reason:'save-failed'};
+  }
+  activateBioCoreV750(appearance);
+  renderEvolvePartsV523(true);
+  return {ok:true,equipped:id};
+ }
+});
+window.__EVOLVE_CORE_INVENTORY_V677__=CORE_INVENTORY_V678;
+
 function partsToastV523(text){
  const el=$('partsToastV523');if(!el)return;el.textContent=text;el.classList.add('show');clearTimeout(partsToastTimerV523);
  partsToastTimerV523=setTimeout(()=>el.classList.remove('show'),1700);
@@ -10011,8 +12619,14 @@ function updatePartsDetailV523(){
  $('partsDetailImgV523').src=partsArtV523(item);$('partsDetailImgV523').alt=partsNameV523(item);$('partsDetailImgV523').style.filter=item.id==='arm_electric'?'hue-rotate(155deg) saturate(1.6) drop-shadow(0 0 9px #59ceff)':'';
  homeSetTextV522('partsDetailSlotV523',partsNameV523(partsSlotV523(item.slot)));homeSetTextV522('partsDetailRankV523',partsNameV523(PARTS_RANKS_V523[item.rank]));
  homeSetTextV522('partsDetailStateV523',worn?partsTextV523('Equipped','장착 중'):partsTextV523('In storage','보관 중'));
- homeSetTextV522('partsDetailHintV523',partsTextV523('Preview this part and its equipped slot.','파츠 외형과 장착 상태를 확인할 수 있습니다.'));
- homeSetTextV522('partsDetailEquipV523',worn?partsTextV523('REMOVE','해제'):partsTextV523('EQUIP','장착'));
+ const coreRows=item.slot==='skin'&&item.id==='basic_red'?window.EVOLVE_DEX01?.getCoreBaseStats(item.id):null;
+ const en=['Attack','Attack speed','Range','HP','Defense','Move speed'];
+ const hint=coreRows?coreRows.map((row,i)=>partsTextV523(en[i],row.label)+' '+row.value+row.unit).join(' · '):
+   partsTextV523('Preview this part and its equipped slot.','파츠 외형과 장착 상태를 확인할 수 있습니다.');
+ homeSetTextV522('partsDetailHintV523',hint);
+ const action=$('partsDetailEquipV523'),isCore=item.slot==='skin';
+ action.disabled=isCore&&worn;
+ homeSetTextV522('partsDetailEquipV523',worn?(isCore?partsTextV523('EQUIPPED','장착 중'):partsTextV523('REMOVE','해제')):partsTextV523('EQUIP','장착'));
  homeSetTextV522('partsDetailCancelV523',partsTextV523('CLOSE','닫기'));$('partsDetailCloseV523').setAttribute('aria-label',partsTextV523('Close part details','파츠 상세 닫기'));
 }
 function openPartsDetailV523(id){
@@ -10023,14 +12637,28 @@ function closePartsDetailV523(focus=true){
  const d=$('partsDialogV523');if(d){if(typeof d.close==='function'&&d.open)d.close();else d.removeAttribute('open');}
  const id=partsSelectedV523;partsSelectedV523=null;if(focus){const item=partsItemV523(id);const target=partsFocusV523?.isConnected?partsFocusV523:item?$('partsSlot_'+item.slot+'_V523'):null;target?.focus();}partsFocusV523=null;
 }
+async function equipCorePartV750(item){
+ const button=$('partsDetailEquipV523');
+ if(partsSelectedV523===item.id)button.disabled=true;
+ const result=await CORE_INVENTORY_V678.equip(item.id);
+ if(result.ok){
+  if(partsSelectedV523===item.id)closePartsDetailV523();
+  partsToastV523(partsNameV523(item)+' · '+partsTextV523('Equipped','장착됨'));
+ }else if(result.reason!=='superseded'){
+  if(partsSelectedV523===item.id)updatePartsDetailV523();
+  partsToastV523(result.reason==='save-failed'?partsTextV523('Could not save the core','코어 장착을 저장하지 못했습니다'):partsTextV523('Could not load the core','코어 이미지를 불러오지 못했습니다'));
+ }
+ return result.ok;
+}
 function equipPartV523(id,remove=false){
  const item=partsItemV523(id);if(!item)return false;
+ if(item.slot==='skin')return remove?false:equipCorePartV750(item);
  if(remove&&partsStateV523.worn[item.slot]!==id)return false;
  partsStateV523.worn[item.slot]=remove?null:id;const saved=savePartsV523();renderEvolvePartsV523(true);closePartsDetailV523();
  partsToastV523(partsNameV523(item)+' · '+(remove?partsTextV523('Removed','해제됨'):partsTextV523('Equipped','장착됨'))+(saved?'':partsTextV523(' · This session only',' · 이번 실행에만 적용')));return true;
 }
 function installEvolvePartsV523(){
- const select=e=>{const b=e.target.closest?.('button[data-part-slot]');if(!b)return;const id=partsStateV523.worn[b.dataset.partSlot];if(id)openPartsDetailV523(id);else setPartsFilterV523(b.dataset.partSlot);};
+ const select=e=>{const b=e.target.closest?.('button[data-part-slot]');if(!b)return;const slot=b.dataset.partSlot,id=partsStateV523.worn[slot];if(id&&slot!=='skin')openPartsDetailV523(id);else setPartsFilterV523(slot);};
  $('partsLeftSlotsV523').addEventListener('click',select);$('partsRightSlotsV523').addEventListener('click',select);
  $('partsGridV523').addEventListener('click',e=>{const b=e.target.closest?.('button[data-part-id]');if(b)openPartsDetailV523(b.dataset.partId);});
  $('partsFiltersV523').addEventListener('click',e=>{const b=e.target.closest?.('button[data-filter]');if(b)setPartsFilterV523(b.dataset.filter);});
@@ -10044,7 +12672,7 @@ function installEvolvePartsV523(){
  window.__EVOLVE_PARTS_V524__=window.__EVOLVE_PARTS_V523__;
  renderEvolvePartsV523(true);
 }
-// ===== EVOLVE V523: PARTS UI ONLY END =====
+// ===== EVOLVE V523: PARTS INVENTORY END =====
 
 
 // ===== EVOLVE V522: campaign home =====
@@ -10166,28 +12794,27 @@ function r02StageClockContractV1(stage=meta.stage||1){
 // Existing art bytes remain embedded and unchanged. Arena graphics are cached Canvas geometry.
 function stageSpecV526(stage=meta.stage||1){
   const s=Math.max(1,Math.trunc(Number(stage)||1)),local=((s-1)%15)+1,venomPhase=VENOM_V537.config.stagePhases[s]||0;
-  const types=['crawler','runner'];
-  if(s>=2)types.push('brute');if(s>=4)types.push('spitter');
-  if(s>=5)types.push('warden');if(s>=8)types.push('symbiote');
-  if(s>=11)types.push('froststalker');if(s>=13)types.push('embermaw');
+  const types=stageEnemyRoster(s);
   const bio=[5,10,15].includes(s),venom=[20,25,30].includes(s),boss=bio||venom,special=s>30&&s%5===0;
-  return {stage:s,chapter:Math.floor((s-1)/15)+1,local,types,duration:600,midAt:300,
-   boss,bossKind:bio?'bio':venom?'venom':null,phase:bio?s/5:venom?venomPhase:0,warningAt:boss?597:null,finalAt:600,
-   encounter:boss?'titan':special?'special':'commander',special,prototype:true};
+  return {stage:s,chapter:Math.floor((s-1)/15)+1,local,types,duration:STAGE_FIGHT_SECONDS,midAt:boss?STAGE_MID_BOSS_TIME:null,
+   boss,bossKind:bio?'bio':venom?'venom':null,phase:bio?s/5:venom?venomPhase:0,
+   warningAt:boss?STAGE_FIGHT_SECONDS-BOSS_WARNING_SECONDS:null,finalAt:STAGE_FIGHT_SECONDS,
+   assaultTimes:boss?TITAN_ASSAULT_TIMES:STAGE_ASSAULT_TIMES,
+   encounter:boss?'titan':special?'special':'survival',special,prototype:true};
 }
-function permittedEnemyV526(type,boss=false){
+function permittedEnemyV526(type,boss=false,seconds=t){
  if(type==='boss'||boss)return type;
- // STAGE05-B01 40%: no stage-5 Warden before 150 seconds, including tactical waves.
- if((meta.stage||1)===5&&t<150&&enemyCombatTypeV596(type)==='warden')return 'runner';
- const types=stageSpecV526().types;
- return types.includes(enemyCombatTypeV596(type))?type:(enemyCombatTypeV596(type)==='brute'&&types.includes('runner')?'runner':'crawler');
+ const types=stageEnemyTypesAt(meta.stage||1,seconds);
+ return types.includes(type)&&ordinaryTypeReady(type,seconds)
+  ?type
+  :weightedEnemyPick(ordinaryWeights(types,seconds));
 }
 function freshStageFlowV526(){return {midSpawned:false,closing:false,result:null,retreat:null,wallTouch:false,warningActive:false,spawnTime:null,runStage:meta.stage||1,
-  g01FinalSpawned:false,g01FinalKills:0,g01FinalTotal:0};}
+  g01FinalSpawned:false,g01FinalKills:0,g01FinalTotal:0,ordinaryTypesSeen:new Set(),ordinaryTypeNext:Object.create(null)};}
 function resetStageFlowV526(){
- stageFlowV526=freshStageFlowV526();setBossWarningV526(false);fenceStripCacheV526=null;
+ setBossWarningV526(false);fenceStripCacheV526=null;
  const spec=stageSpecV526();
- $('phaseBadge').textContent='STAGE '+spec.stage+' · '+(spec.boss?((spec.bossKind==='venom'?'VENOM TITAN':'BIO TITAN')+' · PHASE '+spec.phase):spec.special?'SPECIAL · 10:00':'COMMANDER · 10:00');
+ $('phaseBadge').textContent='STAGE '+spec.stage+' · '+(spec.boss?((spec.bossKind==='venom'?'VENOM TITAN':'BIO TITAN')+' · PHASE '+spec.phase):homeTextV522((spec.special?'SPECIAL':'SURVIVE')+' · '+fmt(spec.duration),(spec.special?'특수전':'생존')+' · '+fmt(spec.duration)));
 }
 function bossClockSecondsV526(e){return e?.encounterPhaseV526?Math.max(0,Math.floor(t-(e.encounterAtV526??stageSpecV526().finalAt))):Math.max(0,Math.ceil(e?.bossSecondsV417??FINAL_BOSS_LIMIT_V417));}
 function ensureBossWarningV526(){
@@ -10329,32 +12956,31 @@ function tickStageScheduleV526(dt){
   if(pending.elapsed>=pending.duration){stageFlowV526.retreat=null;win();}return true;
  }
  const spec=stageSpecV526();
+ const rosterBeat=Math.floor(t/ORDINARY_ROSTER_INTERVAL);
+ if(t<spec.finalAt&&rosterBeat>Math.floor((t-dt)/ORDINARY_ROSTER_INTERVAL)&&
+    stageEnemyTypesAt(spec.stage,t).length>stageEnemyTypesAt(spec.stage,t-dt).length){
+  announceEncounter(homeTextV522('NEW MONSTER TYPE','새 몬스터 출현'), '');
+ }
  if(spec.boss&&t>=spec.finalAt-30&&!bioLoadStateV510.warmStarted)warmBioMotionV510();
-  if(!spec.boss&&t>=spec.finalAt&&!stageFlowV526.g01FinalSpawned){
-   // G01 final: a partial special swarm must never become a 1/2-enemy victory.
-   // Keep already spawned units and retry only the missing slot; never duplicate them.
-   const required=spec.special?3:1;
-   if(spec.special){
-    const spawns=[()=>spawnElite(),()=>spawnEliteSpitter(),()=>spawnEvoHunter(false)];
-    while(stageFlowV526.g01FinalTotal<required){
-     const e=spawns[stageFlowV526.g01FinalTotal]();
-     if(!e||e.dead||!enemies.includes(e))break;
-     e.g01FinalUnit=true;stageFlowV526.g01FinalTotal++;
-    }
-   }else if(!stageFlowV526.g01FinalTotal){
-    const e=spawnEliteSpitter();
-    if(e&&!e.dead&&enemies.includes(e)){
-     e.g01FinalUnit=true;e.g01Commander=true;stageFlowV526.g01FinalTotal=1;
-    }
-   }
-   if(stageFlowV526.g01FinalTotal<required){
-    // No free win, no closing: keep already spawned final units for the next retry.
-    nextBoss=false;stageFlowV526.closing=false;return false;
-   }
-   stageFlowV526.g01FinalSpawned=true;nextBoss=true;stageFlowV526.closing=true;
-   if(spec.special)announceEncounter('SPECIAL ENCOUNTER','ELITE SWARM · CLEAR ALL THREE');
-   else announceEncounter('STAGE COMMANDER','DEFEAT THE COMMANDER TO CLEAR');
+ if(!spec.boss&&t>=spec.finalAt&&!stageFlowV526.closing){
+  if(!spec.special){
+   t=spec.finalAt;
+   stageFlowV526.closing=true;
+   if(player.hp<=0)lose();
+   else{stageFlowV526.result='survived';win();}
+   return true;
   }
+  // Retain the existing three-elite special encounter on stages 35, 40, ...
+  const spawns=[()=>spawnElite(),()=>spawnEliteSpitter(),()=>spawnEvoHunter(false)];
+  while(stageFlowV526.g01FinalTotal<spawns.length){
+   const e=withMajorHealthTime(LEGACY_MAJOR_HP_TIMES.special,spawns[stageFlowV526.g01FinalTotal]);
+   if(!e||e.dead||!enemies.includes(e))return false;
+   e.g01FinalUnit=true;
+   stageFlowV526.g01FinalTotal++;
+  }
+  stageFlowV526.g01FinalSpawned=true;nextBoss=true;stageFlowV526.closing=true;
+  announceEncounter('SPECIAL ENCOUNTER','ELITE SWARM · CLEAR ALL THREE');
+ }
  return false;
 }
 function drawStageRetreatV526(){
@@ -10364,7 +12990,8 @@ function drawStageRetreatV526(){
 }
 function stageSnapshotV526(){
  const a=bossArena,spec=stageSpecV526();
- return {version:526,spec,time:t,paused,choosing,rewardChoosing,running,ended,nextBoss,midSpawned:stageFlowV526.midSpawned,result:stageFlowV526.result,
+ return {version:526,spec,time:t,activeTypes:stageEnemyTypesAt(),
+  spawnedTypes:[...(stageFlowV526.ordinaryTypesSeen||[])],paused,choosing,rewardChoosing,running,ended,nextBoss,midSpawned:stageFlowV526.midSpawned,result:stageFlowV526.result,
   warning:!!bossWarningNodeV526&&!bossWarningNodeV526.hidden,spawnTime:stageFlowV526.spawnTime,
   arena:a?.v526?{l:a.l,t:a.t,r:a.r,b:a.b,side:a.side,screenWidth:a.screenWidth,active:a.active,contactTicks:a.contactTicks,cacheBytes:fenceStripCacheV526?.bytes||0}:null,
   player:{x:player.x,y:player.y,hp:player.hp,maxHp:player.maxHp,inv:player.inv,level:player.level},
@@ -10406,8 +13033,8 @@ function installStageSystemV526(){
  win=function(){
   if(ended)return;const s=meta.stage||1,result=stageFlowV526.result||'survived';
   setBossWarningV526(false);restoreBossArena();meta.clears=(meta.clears||0)+1;
-  const out=base.win();saveMeta();{const spec=stageSpecV526(s),regular=result==='defeated'&&!spec.boss;
-   $('endTitle').textContent=homeTextV522(result==='repelled'?'BOSS REPELLED':regular?(spec.special?'SPECIAL CLEAR':'COMMANDER DEFEATED'):result==='defeated'?'BOSS DEFEATED':'STAGE CLEAR',result==='repelled'?'보스 격퇴':regular?(spec.special?'특수전 클리어':'지휘관 격파'):result==='defeated'?'보스 토벌':'스테이지 클리어');}
+  const out=base.win();saveMeta();{const spec=stageSpecV526(s),specialClear=result==='defeated'&&spec.special;
+   $('endTitle').textContent=homeTextV522(result==='repelled'?'BOSS REPELLED':specialClear?'SPECIAL CLEAR':result==='defeated'?'BOSS DEFEATED':'STAGE CLEAR',result==='repelled'?'보스 격퇴':specialClear?'특수전 클리어':result==='defeated'?'보스 토벌':'스테이지 클리어');}
   $('endSub').textContent=homeTextV522('STAGE '+s+' COMPLETE · '+fmt(t)+' · NEXT STAGE UNLOCKED','스테이지 '+s+' 완료 · '+fmt(t)+' · 다음 스테이지 해금');return out;
  };
  lose=function(...args){setBossWarningV526(false);stageFlowV526.retreat=null;restoreBossArena();return base.lose(...args);};
@@ -10417,12 +13044,20 @@ function installStageSystemV526(){
   return out;
  };
  window.__EVOLVE_STAGE_V526__={read:stageSnapshotV526,spec:stageSpecV526};
-  window.__EVOLVE_G01_10MIN__={spec:(n)=>({...stageSpecV526(n)}),read:()=>({stage:meta.stage,elapsed:t,finalAt:stageSpecV526().finalAt,midAt:stageSpecV526().midAt,finalSpawned:stageFlowV526.g01FinalSpawned,finalKills:stageFlowV526.g01FinalKills,finalTotal:stageFlowV526.g01FinalTotal,result:stageFlowV526.result})};
+  window.__EVOLVE_G01_15MIN__={spec:(n)=>({...stageSpecV526(n)}),read:()=>({stage:meta.stage,elapsed:t,finalAt:stageSpecV526().finalAt,midAt:stageSpecV526().midAt,finalSpawned:stageFlowV526.g01FinalSpawned,finalKills:stageFlowV526.g01FinalKills,finalTotal:stageFlowV526.g01FinalTotal,result:stageFlowV526.result})};
+  if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_GP01_BALANCE_V657__={
+    beat:(sec=t)=>gp01SpawnBeat(sec),interval:(sec=t,stage=meta.stage||1)=>gp01SpawnRateV657(sec,stage),
+    ordinaryBudget:()=>({stage:meta.stage,target:gp01OrdinaryStageTargetV658(meta.stage),used:[...gp01OrdinaryBeatCountsV658],beats:GP01_SPAWN_BEATS_V658.map((b,i)=>({end:b.end,quota:gp01BeatQuotaV658(i,meta.stage)})),xpMultiplier:ordinaryExperienceScale(meta.stage)}),
+    snapshot:()=>({stage:meta.stage,t,level:player.level,xp:player.xp,need:player.xpNeed,kills,alive:enemies.filter(e=>!e.dead).length,
+      drops:drops.length,runDamage:runDamageDetailR19,defaultXP:xpNeedForLevel(player.level),
+      activeWave:!!tacticalWave,rift:!!rift,anomalyTriggered,stageSpec:stageSpecV526(),waveTimes:gp01WaveTimes()})
+  };
 }
 function stageWaveDefV526(index){
- const original=TACTICAL_WAVES[index];
- const beat=G02_WAVE_BEATS_V2[index%G02_WAVE_BEATS_V2.length],profile=g02ProfileV1(meta.stage||1);
- return {...original,name:homeTextV522('SWARM '+(index+1)+' · '+beat.id,'습격 '+(index+1)+' · '+beat.ko),sub:homeTextV522('SURVIVE · '+profile.id.toUpperCase(),'스테이지 생존 · '+profile.ko),make:()=>g02RemixWaveV1(meta.stage||1,index,original.make().map(([type,count])=>[permittedEnemyV526(type),count]))};
+ const final=index===gp01WaveTimes().length-1,templateIndex=final?3:index;
+ const original=TACTICAL_WAVES[templateIndex],profile=g02ProfileV1(meta.stage||1);
+ const name=final?homeTextV522('FINAL ASSAULT','최후의 대공세'):homeTextV522('MONSTER ASSAULT '+(index+1),'몬스터 대공세 '+(index+1));
+ return {name,count:original.make().reduce((total,[,count])=>total+count,0),sub:homeTextV522('SURVIVE · '+profile.id.toUpperCase(),'스테이지 생존 · '+profile.ko)};
 }
 // ===== EVOLVE V526 · TIMED STAGES / BOSS CONTAINMENT END =====
 
@@ -11148,7 +13783,7 @@ function finishVenomStageEncounterV554(e){
 if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_STAGE_V554__={
  spec:stageSpecV526,
  context:()=>({player,enemies,terrain:terrainNodes,flow:stageFlowV526,meta,finish:finishStageEncounterV526,home:s=>{homeSelectedStageV522=s;refreshEvolveHomeV522();return $('homeStageTitleV522').textContent;},
-  scheduled:stage=>{bossTestV550=null;VENOM_V537.clear();BIO_STEP13_V519.reset();restoreBossArena();for(const e of enemies)e.dead=true;enemies=[];meta.stage=stage;stageFlowV526=freshStageFlowV526();t=299.99;running=true;ended=false;choosing=rewardChoosing=false;paused=false;extractionMode=false;nextBoss=false;waveBreather=0;directorRelief=0;tacticalWave=null;nextElite=nextElite2=nextElite3=nextElite4=true;bossWarningShown=true;const r=window.__EVOLVE_RANGE_V552__.context();r.tick(.02);paused=true;return enemies.find(e=>e.finalBoss&&!e.dead);},
+  scheduled:stage=>{bossTestV550=null;VENOM_V537.clear();BIO_STEP13_V519.reset();restoreBossArena();for(const e of enemies)e.dead=true;enemies=[];meta.stage=stage;stageFlowV526=freshStageFlowV526();t=stageSpecV526().finalAt-.01;running=true;ended=false;choosing=rewardChoosing=false;paused=false;extractionMode=false;nextBoss=false;waveBreather=0;directorRelief=0;tacticalWave=null;nextElite=nextElite2=nextElite3=nextElite4=true;bossWarningShown=true;const r=window.__EVOLVE_RANGE_V552__.context();r.tick(.02);paused=true;return enemies.find(e=>e.finalBoss&&!e.dead);},
   outcome:()=>({result:stageFlowV526.result,retreat:stageFlowV526.retreat?{venom:!!stageFlowV526.retreat.e?.venomV537,hp:stageFlowV526.retreat.e?.hp,duration:stageFlowV526.retreat.duration}:null,ended,stage:meta.stage,unlocked:homeUnlockedStageV522(),clears:meta.clears,kills})})
 };
 
@@ -11156,7 +13791,7 @@ installEvolveHomeV522();
 installMinimapAssetUI();
 installRenderedUI();
 homeReadyV522=false;refreshEvolveHomeV522();
-Promise.all([VENOM_RENDER_V539.ready,BIO_STEP13_V519.artReady,ASSET_READY,HUD_ART_READY_V417,BIO_ART_READY_V484,BOSS_ART_READY_V487,BIO_READY_V489,BIO_MOTION_READY_V501,ENV_READY_V502]).then(()=>Promise.all([monsterReadyV577,redPulseImageReadyV579,cinematicReadyV580,warningBrandReadyV581,playerReadyV586,mutantReadyV599,bioReadyV625])).then(()=>{releaseNormalEnemySourcesV425();monsterPrepareV577();const gpuOk=initEnemyWebGLV426();if(gpuOk){const up=initEnemyWebGLV428();if(!up)gpuEnemyBatchEnabledV426=false;}else gpuEnemyBatchEnabledV426=false;homeReadyV522=true;refreshEvolveHomeV522();setTimeout(()=>{
+Promise.all([VENOM_RENDER_V539.ready,BIO_STEP13_V519.artReady,ASSET_READY,HUD_ART_READY_V417,BIO_ART_READY_V484,BOSS_ART_READY_V487,BIO_READY_V489,BIO_MOTION_READY_V501,ENV_READY_V502]).then(()=>Promise.all([monsterReadyV577,redPulseImageReadyV579,cinematicReadyV580,warningBrandReadyV581,playerReadyV586,mutantReadyV599,bioReadyV625,bruteUserAtlasReadyV702,spitterUserAtlasReadyV705,symbioteUserAtlasReadyV709])).then(()=>{releaseNormalEnemySourcesV425();monsterPrepareV577();if(ordinaryBasicEnabledV698){try{prepareBruteAttackFramesV698()}catch(err){console.warn('V698 Canvas attack frames unavailable',err)}}const gpuOk=initEnemyWebGLV426();if(gpuOk){const up=initEnemyWebGLV428();if(!up)gpuEnemyBatchEnabledV426=false;}else gpuEnemyBatchEnabledV426=false;homeReadyV522=true;refreshEvolveHomeV522();setTimeout(()=>{
   // V522: loading must preserve the saved stage and selected origin.
   const restoreRandom=Math.random;Math.random=calibrationRngV453(VISUAL_CALIBRATION_V453.layoutSeed+101);
   try{startStressTestV424();}finally{Math.random=restoreRandom;}
@@ -11223,7 +13858,7 @@ function campaignImageV567(src){const im=new Image();const task=mapLoadImageV562
 async function campaignLoadV567(id){
  if(campaignCacheV567.has(id))return campaignCacheV567.get(id);
  const task=(async()=>{
-  const d=CAMPAIGN_MAPS_V567.find(x=>x.id===id),raw=atob(d.field),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  const d=CAMPAIGN_MAPS_V567.find(x=>x.id===id);if(d&&typeof d.field!=='string'&&window.__EVOLVE_MAP_FIELDS_V755__)await window.__EVOLVE_MAP_FIELDS_V755__.ensure(d);const raw=atob(d.field),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
   const result={definition:d,field:new Int16Array(bytes.buffer),environment:JSON.parse(JSON.stringify(d.environment)),extra:[],tiles:[]};
   [result.image,result.overlay]=await Promise.all([campaignImageV567(d.image),campaignImageV567(d.overlay)]);
   for(const q0 of d.tiles){const q={...q0},im=await campaignImageV567(q.src),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
@@ -11374,6 +14009,27 @@ function mapNearestCellV562(x,y,component=mapNavV562?.main){
  for(const k of members){const px=(k%n.cols+.5)*n.cell,py=(((k/n.cols)|0)+.5)*n.cell,d=(px-x)**2+(py-y)**2;if(d<score){score=d;best=k;}}
  return best;
 }
+// GP11: exact near-cell shortcut for dense early-game map navigation.
+// A cell-centre outside radius R is at least (R+0.5)*cell away.
+// If the local winner is strictly closer, the global scan cannot improve it.
+function mapEnemyNearestCellV668(x,y,n){
+ if(x<0||y<0||x>=n.cols*n.cell||y>=n.rows*n.cell)return mapNearestCellV562(x,y,n.main);
+ const cx=clamp(Math.floor(x/n.cell),0,n.cols-1),cy=clamp(Math.floor(y/n.cell),0,n.rows-1),i=cy*n.cols+cx;
+ if(!n.blocked[i]&&n.component[i]===n.main)return i;
+ let best=-1,bestD=Infinity;
+ for(let r=1;r<=2;r++){
+  for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+   if(r===2&&Math.max(Math.abs(dx),Math.abs(dy))!==2)continue;
+   const xx=cx+dx,yy=cy+dy;
+   if(xx<0||yy<0||xx>=n.cols||yy>=n.rows)continue;
+   const j=yy*n.cols+xx;if(n.blocked[j]||n.component[j]!==n.main)continue;
+   const px=(xx+.5)*n.cell,py=(yy+.5)*n.cell,d=(px-x)*(px-x)+(py-y)*(py-y);
+   if(d<bestD){bestD=d;best=j;}
+  }
+  if(best>=0&&bestD<((r+.5)*n.cell)**2)return best;
+ }
+ return mapNearestCellV562(x,y,n.main);
+}
 function mapFlowFieldV562(){
  const n=mapNavV562;if(!n)return;
  const goal=mapNearestCellV562(player.x,player.y,n.main);
@@ -11405,7 +14061,7 @@ function mapPlaceNewBodyV562(o,r=o.r||8){
  spawnEnemy=function(...args){
   if(args[2]?.venomV537)return spawn(...args);
   mapSpawnDepthV562++;let e;try{e=spawn(...args);}finally{mapSpawnDepthV562--;}
-  if(e&&!e.dead&&!e.finalBoss&&!e.venomAddV553&&mapNavV562){
+  if(e&&!e.dead&&!e.finalBoss&&!e.venomAddV553&&!e.cameraBirth&&mapNavV562){
    const k=mapNearestCellV562(e.x,e.y,null);
    if(k<0||mapNavV562.component[k]!==mapNavV562.main||!mapCircleClearV562(e.x,e.y,e.r+1))mapPlaceNewBodyV562(e,e.r);
    e._mapNewV562=true;
@@ -11415,10 +14071,17 @@ function mapPlaceNewBodyV562(o,r=o.r||8){
   if(!e||!mapNavV562||e.finalBoss||e.venomAddV553)return steer(e);
   const speed=Math.hypot(e.vx||0,e.vy||0);if(speed<1||e.burst>0||(e.stunned||0)>0)return steer(e);
   if(!terrainHitV418(e.x,e.y,player.x,player.y,e.r+3))return steer(e);
-  mapFlowFieldV562();const n=mapNavV562,cell=mapNearestCellV562(e.x,e.y,n.main);
-  if(cell<0||n.field[cell]<0){e.vx=e.vy=0;return;}
+  mapFlowFieldV562();const n=mapNavV562,cell=gp01CoreStages()?mapEnemyNearestCellV668(e.x,e.y,n):mapNearestCellV562(e.x,e.y,n.main);
+  if(cell<0||n.field[cell]<0){
+   // GP11: do not freeze early-stage enemies when a map-flow cell is unavailable.
+   if(gp01CoreStages())return steer(e);
+   e.vx=e.vy=0;return;
+  }
   let goal=cell,best=n.field[cell];
   mapNeighborsV562(cell,j=>{if(n.field[j]>=0&&n.field[j]<best){const p=mapPointV562(j);if(!terrainHitV418(e.x,e.y,p.x,p.y,e.r+1)){best=n.field[j];goal=j;}}});
+  // GP11: a reachable field with no passable downhill neighbor must not
+  // repeatedly steer into its own cell centre and freeze there.
+  if(goal===cell&&n.field[cell]>0&&gp01CoreStages())return steer(e);
   const q=goal===cell&&n.field[cell]===0?player:mapPointV562(goal),dx=q.x-e.x,dy=q.y-e.y,l=Math.hypot(dx,dy);
   if(l<.2){e.vx=e.vy=0;return;}e.vx=dx/l*speed;e.vy=dy/l*speed;
  };
@@ -11614,7 +14277,7 @@ mapPlaceNewBodyV562=function(o,r=o.r||8){const p=mapChooseDoorV562(o,r);if(!p)re
  buildTerrain=function(...args){mapGateCacheV562.clear();return build(...args);};
  resolveTerrainBody=function(o,r=10){if(o._mapBirthLockedV562){if(!mapCircleClearV562(o.x,o.y,r))mapPlaceNewBodyV562(o,r);return;}return resolve(o,r);};
  spawnEnemy=function(...args){
-  const e=spawn(...args);if(evolveAdminEnabledV585&&upgradeSpawnPermissionV593)return e;if(!e||e.dead||e.finalBoss||e.venomAddV553||bossArena?.active)return e;const p=mapChooseDoorV562(e,e.r);
+  const e=spawn(...args);if(evolveAdminEnabledV585&&upgradeSpawnPermissionV593)return e;if(!e||e.dead||e.finalBoss||e.venomAddV553||e.cameraBirth||bossArena?.active)return e;const p=mapChooseDoorV562(e,e.r);
   if(!p){e.dead=true;e.mapGateSuppressedV562=true;mapBirthAuditV562.suppressed++;return e;}
   mapSetBirthV562(e,p);e.mapDoorSpawnV562=true;
   const rec={serial:++mapBirthAuditV562.total,time:t,gate:p.gate.id,x:p.x,y:p.y,r:e.r,type:e.type};e._mapBirthRecordV562=rec;mapBirthAuditV562.byGate[p.gate.id]++;mapBirthAuditV562.records.push(rec);if(mapBirthAuditV562.records.length>512)mapBirthAuditV562.records.shift();
@@ -11675,7 +14338,7 @@ function mapRoadOverviewV562(){
 }
 {
  const tick=update;let admitted=0;
- function admitUnregistered(){if(bossArena?.active)return;for(const e of enemies){if(e.dead||e.finalBoss||e.venomAddV553||e.mapDoorSpawnV562||e.catalogSpawnV593)continue;const p=mapChooseDoorV562(e,e.r);if(!p){e.dead=true;mapBirthAuditV562.suppressed++;continue;}mapSetBirthV562(e,p);e.mapDoorSpawnV562=true;const rec={serial:++mapBirthAuditV562.total,time:t,gate:p.gate.id,x:p.x,y:p.y,r:e.r,type:e.type,source:'legacy-admission'};e._mapBirthRecordV562=rec;mapBirthAuditV562.byGate[p.gate.id]++;mapBirthAuditV562.records.push(rec);if(mapBirthAuditV562.records.length>512)mapBirthAuditV562.records.shift();admitted++;}}
+ function admitUnregistered(){if(bossArena?.active)return;for(const e of enemies){if(e.dead||e.finalBoss||e.venomAddV553||e.cameraBirth||e.mapDoorSpawnV562||e.catalogSpawnV593)continue;const p=mapChooseDoorV562(e,e.r);if(!p){e.dead=true;mapBirthAuditV562.suppressed++;continue;}mapSetBirthV562(e,p);e.mapDoorSpawnV562=true;const rec={serial:++mapBirthAuditV562.total,time:t,gate:p.gate.id,x:p.x,y:p.y,r:e.r,type:e.type,source:'legacy-admission'};e._mapBirthRecordV562=rec;mapBirthAuditV562.byGate[p.gate.id]++;mapBirthAuditV562.records.push(rec);if(mapBirthAuditV562.records.length>512)mapBirthAuditV562.records.shift();admitted++;}}
  update=function(dt){admitUnregistered();const out=tick(dt);admitUnregistered();return out;};
  if(window.__EVOLVE_MAP_TEST_V562__.test)window.__EVOLVE_MAP_TEST_V562__.test.admissionCount=()=>admitted;
 }
@@ -12234,7 +14897,7 @@ const TestModuleV573=(()=>{
    $('bossbar').style.display='none';$('bossIntentBadge').style.display='none';$('bossPhaseStrip').style.display='none';
    stageFlowV526=freshStageFlowV526();stageFlowV526.midSpawned=true;nextElite=nextElite2=nextElite3=nextElite4=true;nextBoss=false;bossWarningShown=true;extractionMode=false;
    phase1=phase2=phase3=phase4=true;rift1=rift2=rift3=true;purge1=purge2=true;anomalyTriggered=true;tacticalWaveIndex=TACTICAL_WAVES.length;
-   const jump=Math.max(0,297-t);t+=jump;spawnAcc=0;directorLock=0;directorRelief=3.1;waveBreather=3.1;
+   const jump=Math.max(0,STAGE_FIGHT_SECONDS-BOSS_WARNING_SECONDS-t);t+=jump;spawnAcc=0;directorLock=0;directorRelief=3.1;waveBreather=3.1;
    B.encounter={kind:resolved,phase:Math.max(1,Math.min(3,Number(phase)||1)),state:'warning',elapsed:0,boss:null,epoch};VENOM_V537.setAuto(true);if(resolved==='bio')BIO_STEP13_V519.setAuto(true);B.preparing=false;resumeAction();armBossArrivalWarning();refreshBossWarningV526();status(`${resolved==='venom'?'VENOM':'BIO'} TITAN ${B.encounter.phase}페이즈 · 3초 경고`);draw();return true;
   }catch(error){if(epoch!==B.epoch)return false;throw error;}finally{if(epoch===B.epoch){B.busy=false;B.preparing=false;if(!B.encounter&&running&&!ended)paused=false;paint();}}
  }
@@ -12263,7 +14926,7 @@ const TestModuleV573=(()=>{
  updateTacticalWaves=function(...args){if(evolveAdminEnabledV585&&!B.natural&&!B.encounter)return;return original.waves(...args);};
  bossSpawnReady=function(...args){if(B.encounter)return B.encounter.state==='warning'&&B.encounter.elapsed>=3-1e-8&&!nextBoss&&!ended;return original.bossReady(...args);};
  refreshBossWarningV526=function(...args){
-  if(B.encounter?.state==='warning'){const show=running&&!ended&&!paused&&!choosing&&!rewardChoosing,clock=t;try{t=297+Math.min(2.999999,B.encounter.elapsed);setBossWarningV526(show);}finally{t=clock;}return;}
+  if(B.encounter?.state==='warning'){const show=running&&!ended&&!paused&&!choosing&&!rewardChoosing,clock=t;try{t=STAGE_FIGHT_SECONDS-BOSS_WARNING_SECONDS+Math.min(BOSS_WARNING_SECONDS-1e-6,B.encounter.elapsed);setBossWarningV526(show);}finally{t=clock;}return;}
   if(B.encounter){setBossWarningV526(false);return;}return original.warning(...args);
  };
  reset=function(...args){
@@ -12483,7 +15146,10 @@ function createCampaignLightningV576(host){
   const p=player(),range=host.range(),pool=enemies().filter(e=>valid(e)&&host.targetVisible(e)&&Math.hypot(e.x-p.x,e.y-p.y)<=range);
   const reachable=pool.filter(e=>host.canLink(p,e));
   if(!reachable.length)return false;
-  const priority=host.focus(),first=reachable.includes(priority)?priority:reachable.reduce((best,e)=>{const score=q=>Math.hypot(q.x-p.x,q.y-p.y)*(q.finalBoss?.65:q.elite?.8:1);return !best||score(e)<score(best)?e:best},null);
+   const excluded=host.avoidFirst?.();
+   const candidates=excluded&&reachable.length>1?reachable.filter(e=>e!==excluded):reachable;
+   const priority=host.focus(),first=candidates.includes(priority)?priority:candidates.reduce((best,e)=>{const score=q=>Math.hypot(q.x-p.x,q.y-p.y)*(q.finalBoss?.65:q.elite?.8:1);return !best||score(e)<score(best)?e:best},null);
+   host.noteFirst?.(first);
   const a=Math.atan2(first.y-p.y,first.x-p.x),id=++serial,lead=strong?.125:.085,visited=new Set(),maxTargets=Math.max(1,Math.min(8,Math.floor(host.hops()))),damage=host.damage(strong);
   // Pick actual distinct victims BEFORE applying per-target damage ratios.
   // Even the manual/strong cast respects purchased target slots; no free +3 hops.
@@ -12526,7 +15192,12 @@ function createCampaignLightningV576(host){
  function drawGround(ctx){for(const f of fields){const p=f.age/f.life,envelope=Math.min(1,p*7)*Math.pow(1-p,.7),s=f.size*(.66+p*.58);sprite(ctx,1,f.x,f.y+5,s,s*.72,p*.18,envelope*.78)}}
  function draw(ctx){
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-  for(const a of arcs){const p=1-a.age/a.life,dx=a.to.x-a.from.x,dy=a.to.y-a.from.y,d=Math.hypot(dx,dy)||1,angle=Math.atan2(dy,dx);sprite(ctx,0,(a.from.x+a.to.x)/2,(a.from.y+a.to.y)/2,d+28,clamp(d*.58,a.strong?100:73,a.strong?170:120),angle,Math.pow(p,.55)*(a.strong?.92:.76));
+   for(const arc of arcs){
+    const lane=host.visualLane?.()||0,ex=arc.to.x-arc.from.x,ey=arc.to.y-arc.from.y,
+      unit=Math.max(1,Math.hypot(ex,ey)),nx=-ey/unit,ny=ex/unit;
+    // A visible 30px total lane split on identical target paths.
+    const a=lane?{...arc,from:{x:arc.from.x+nx*lane*12,y:arc.from.y+ny*lane*12},to:{x:arc.to.x+nx*lane*15,y:arc.to.y+ny*lane*15}}:arc;
+    const p=1-a.age/a.life,dx=a.to.x-a.from.x,dy=a.to.y-a.from.y,d=Math.hypot(dx,dy)||1,angle=Math.atan2(dy,dx);sprite(ctx,0,(a.from.x+a.to.x)/2,(a.from.y+a.to.y)/2,d+28,clamp(d*.58,a.strong?100:73,a.strong?170:120),angle,Math.pow(p,.55)*(a.strong?.92:.76)*(lane?.4:1));
    ctx.globalCompositeOperation='lighter';const steps=Math.max(5,Math.ceil(d/12)),points=[];for(let i=0;i<=steps;i++){const q=i/steps,j=i===0||i===steps?0:Math.sin(i*17.71+a.seed*8.13)*Math.sin(q*Math.PI)*(a.strong?13:8);points.push([a.from.x+dx*q-dy/d*j,a.from.y+dy*q+dx/d*j])}
    for(const [width,color,alpha] of [[a.strong?12:8,'#287cff',.36],[a.strong?6.5:4.2,'#5cddff',.92],[a.strong?2.8:1.9,'#f4ffff',1]]){ctx.globalAlpha=p*alpha;ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke()}ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
   }
@@ -12542,9 +15213,12 @@ const lightningImageV576=new Image();let lightningImageErrorV576=null;
 const lightningImageReadyV576=new Promise((resolve,reject)=>{lightningImageV576.onload=()=>resolve(true);lightningImageV576.onerror=()=>{lightningImageErrorV576='Lightning atlas failed to load';resolve(false)}});
 lightningImageV576.src='assets/72be1e8898af96c58d5b26f2ccd45d6da6e09b90c70926c5cb189fdcf476ce5a.png';
 const lightningDamageBaseV576=hurtEnemy;
+let electricDamageSideV647=null,firstElectricTargetV647=null;
 const lightningHostV645={
  active:()=>window.__EVOLVE_ELECTRIC_GUN_ACTIVE_V708__?.()===true, // V708: chain lightning only while electric gun equipped.
  player:()=>player,enemies:()=>enemies,focus:()=>focusEnemy,face:a=>{player.look=a},texture:()=>lightningImageErrorV576?null:lightningImageV576,origin:a=>window.__EVOLVE_ELECTRIC_GUN_ORIGIN_V708__?.(a,0),
+ visualLane:()=>window.__EVOLVE_ELECTRIC_GUN_DUAL_V709__?.()?-1:0,
+ noteFirst:e=>{firstElectricTargetV647=e;},
  range:()=>upgradeGunRangeV593(),targetVisible:screenCombatTargetV637,canLink:(from,to)=>!terrainHitV418(from.x,from.y,to.x,to.y,1),
  hops:()=>1+Math.min(7,Math.max(0,Math.floor(upgradeRunV593.electricTargets||0))), // V637: 1 starter; each skill increases target capacity by exactly 1. Dual electric never grants free targets.
  damage:strong=>((strong?80:26)+Math.max(0,(state.arm||1)-1)*(strong?9:4.5)+(evoState.arm?9:0))*coreDamageBoost()*(1+upgradeRunV593.gunDamage)*.80,
@@ -12560,11 +15234,23 @@ const lightningHostV645={
  },
  kick:a=>{if(feedbackCfg().reducedMotion)return;cameraKickX-=Math.cos(a)*1.8;cameraKickY-=Math.sin(a)*1.8}
 };
+const baseElectricDamageV647=lightningHostV645.damageEnemy;
+lightningHostV645.damageEnemy=(...args)=>{
+ const saved=electricDamageSideV647;
+ electricDamageSideV647=window.__EVOLVE_ELECTRIC_GUN_DUAL_V709__?.()?0:null;
+ try{return baseElectricDamageV647(...args)}finally{electricDamageSideV647=saved;}
+};
 const lightningV576=createCampaignLightningV576(lightningHostV645);
 const lightningV645=createCampaignLightningV576({
  ...lightningHostV645,
  active:()=>window.__EVOLVE_ELECTRIC_GUN_DUAL_V709__?.()===true,
- origin:a=>window.__EVOLVE_ELECTRIC_GUN_ORIGIN_V708__?.(a,1)
+ origin:a=>window.__EVOLVE_ELECTRIC_GUN_ORIGIN_V708__?.(a,1),
+ visualLane:()=>1,
+ avoidFirst:()=>firstElectricTargetV647,
+ damageEnemy:(...args)=>{
+  const saved=electricDamageSideV647;electricDamageSideV647=1;
+  try{return baseElectricDamageV647(...args)}finally{electricDamageSideV647=saved;}
+ }
 });
 
 // All other outgoing damage paths are inactive during this lightning-only phase.
@@ -12614,8 +15300,11 @@ function createMonsterMotionV577(host){
   if(e.dead){s.mode='death';s.frame=3}
   else if(shock&&shock.age<shock.life*.8||(e.hit||0)>.02){s.mode='hurt';s.frame=3}
   else if(s.warning||e.telegraphing||e.dashPrep>0||e.chargePrep>0){s.mode='windup';s.frame=3}
+  // A runner keeps stepping during its existing moving burst. Telegraph,
+  // impact, damage and speed remain controlled by the original combat logic.
+  else if((e.burst||0)>0&&s.moving&&host.appearance(e)==='runner'){s.mode='sprint';s.frame=MONSTER_STRIDE_FRAMES_V695[Math.floor(s.phase*8/3)%8]}
   else if(s.attack>0||(e.burst||0)>0){s.mode=s.attack<.08?'recover':'attack';s.frame=s.mode==='recover'?1:3}
-  else if(s.moving){s.mode='walk';s.frame=Math.floor(s.phase)%3}
+  else if(s.moving){s.mode='walk';const appearance=host.appearance(e);s.frame=monsterStrideTypeV693(appearance)?MONSTER_STRIDE_FRAMES_V695[Math.floor(s.phase*8/3)%8]:Math.floor(s.phase)%3}
   else{s.mode='idle';s.frame=0}
   return s;
  }
@@ -12634,10 +15323,68 @@ function monsterAllReadyV578(){return !!monsterImageV577.naturalWidth&&monsterLe
 const monsterMotionV577=createMonsterMotionV577({active:()=>running&&!paused&&!choosing&&!rewardChoosing&&!ended,enemies:()=>enemies,size:e=>e.elite?(e.midVisualSizeV596||68):gpuEnemyBaseSizeV426(e),appearance:e=>enemyAppearanceKeyV516(e)});
 
 function monsterCanvasV577(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+// Animate the existing online silhouettes only. The upper body remains fixed;
+// opposite sides of the lower limbs sweep and lift over eight cached poses. All
+// pixel work is done once while the sprite atlas is built, not per monster.
+const MONSTER_STRIDE_FRAMES_V695=[1,2,4,5,6,7,8,9];
+const MONSTER_STRIDE_FRAMES_V693=MONSTER_STRIDE_FRAMES_V695;
+function monsterStrideTypeV693(type){return type==='crawler'||type==='runner'||type==='brute'||type==='spitter'}
+const MONSTER_LIMB_RIG_V695={"crawler":{"style":"low multi-leg crawl","stride":0.082,"lift":0.065,"limbs":[{"root":[0.27,0.34],"tip":[0.025,0.77],"radius":0.095,"phase":0},{"root":[0.34,0.46],"tip":[0.22,0.92],"radius":0.075,"phase":0.5},{"root":[0.48,0.58],"tip":[0.69,0.98],"radius":0.088,"phase":0},{"root":[0.74,0.32],"tip":[0.98,0.68],"radius":0.085,"phase":0.5},{"root":[0.79,0.47],"tip":[0.99,0.88],"radius":0.075,"phase":0}]},"runner":{"style":"fast asymmetric run","stride":0.09,"lift":0.075,"limbs":[{"root":[0.26,0.29],"tip":[0.015,0.64],"radius":0.085,"phase":0},{"root":[0.4,0.49],"tip":[0.66,0.96],"radius":0.095,"phase":0.5},{"root":[0.7,0.44],"tip":[0.99,0.79],"radius":0.085,"phase":0}]},"brute":{"style":"heavy alternating weight","stride":0.055,"lift":0.042,"limbs":[{"root":[0.3,0.35],"tip":[0.16,0.93],"radius":0.16,"phase":0},{"root":[0.77,0.35],"tip":[0.91,0.77],"radius":0.13,"phase":0.5},{"root":[0.48,0.58],"tip":[0.45,0.89],"radius":0.09,"phase":0.5},{"root":[0.63,0.56],"tip":[0.7,0.87],"radius":0.09,"phase":0}]},"spitter":{"style":"low staggered multi-leg walk","stride":0.078,"lift":0.06,"limbs":[{"root":[0.24,0.34],"tip":[0.015,0.76],"radius":0.085,"phase":0},{"root":[0.36,0.5],"tip":[0.43,0.97],"radius":0.075,"phase":0.5},{"root":[0.72,0.35],"tip":[0.98,0.73],"radius":0.085,"phase":0.5},{"root":[0.76,0.49],"tip":[0.99,0.89],"radius":0.075,"phase":0}]}};
+const monsterLimbWeightCacheV695=new Map();
+function monsterLimbEaseV695(v){v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
+// Individual limb influences fade to zero at the body attachment.
+function monsterLimbWeightsV695(type,w,h){
+ const key=type+':'+w+'x'+h;let cached=monsterLimbWeightCacheV695.get(key);if(cached)return cached;
+ const rig=MONSTER_LIMB_RIG_V695[type];if(!rig)return null;
+ const fields=rig.limbs.map(limb=>{
+  const f=new Uint8Array(w*h),rx=limb.root[0],ry=limb.root[1],vx=limb.tip[0]-rx,vy=limb.tip[1]-ry,len2=vx*vx+vy*vy,len=Math.sqrt(len2);
+  for(let y=0;y<h;y++){const py=y/Math.max(1,h-1)-ry;
+   for(let x=0;x<w;x++){
+    const px=x/Math.max(1,w-1)-rx,along=(px*vx+py*vy)/len2,dist=Math.abs(px*vy-py*vx)/len;
+    if(along<=.10||along>1.20||dist>=limb.radius)continue;
+    const root=monsterLimbEaseV695((along-.10)/.62),edge=monsterLimbEaseV695(1-dist/limb.radius),tip=monsterLimbEaseV695((1.20-along)/.2);
+    f[y*w+x]=Math.round(root*edge*tip*255);
+   }
+  }return f;
+ });
+ monsterLimbWeightCacheV695.set(key,fields);return fields;
+}
+// Feet move back on the ground, then lift and return forwards during swing.
+function monsterLimbPoseV695(progress,phase,stride,lift){
+ const p=((progress+phase)%1+1)%1,stance=.62;
+ if(p<stance)return {x:stride*(1-2*p/stance),y:0};
+ const q=(p-stance)/(1-stance);return {x:stride*(-1+2*monsterLimbEaseV695(q)),y:-lift*Math.sin(Math.PI*q)};
+}
+function monsterStrideV695(type,frame,source){
+ const rig=MONSTER_LIMB_RIG_V695[type],index=MONSTER_STRIDE_FRAMES_V695.indexOf(frame);if(!rig||index<0)return source;
+ const w=source.width,h=source.height,c=monsterCanvasV577(w,h),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(source,0,0);
+ try{
+  const original=g.getImageData(0,0,w,h),output=g.createImageData(w,h),src=original.data,dst=output.data,fields=monsterLimbWeightsV695(type,w,h);
+  const poses=rig.limbs.map(limb=>monsterLimbPoseV695(index/MONSTER_STRIDE_FRAMES_V695.length,limb.phase,rig.stride*w,rig.lift*h));
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=y*w+x,d=i*4;let dx=0,dy=0,weight=0;
+   for(let k=0;k<fields.length;k++){const a=fields[k][i]/255;dx+=poses[k].x*a;dy+=poses[k].y*a;weight+=a;}
+   if(!weight){dst[d]=src[d];dst[d+1]=src[d+1];dst[d+2]=src[d+2];dst[d+3]=src[d+3];continue}
+   if(weight>1){dx/=weight;dy/=weight;}
+   // Do not push an extreme foot through the edge of its original canvas.
+   const border=Math.max(0,Math.min(1,x/(w*.025),(w-1-x)/(w*.025),y/(h*.025),(h-1-y)/(h*.025)));
+   const xx=x-dx*border,yy=y-dy*border;if(xx<0||yy<0||xx>w-1||yy>h-1)continue;
+   const x0=Math.floor(xx),y0=Math.floor(yy),x1=Math.min(w-1,x0+1),y1=Math.min(h-1,y0+1),fx=xx-x0,fy=yy-y0;
+   const p0=(y0*w+x0)*4,p1=(y0*w+x1)*4,p2=(y1*w+x0)*4,p3=(y1*w+x1)*4;
+   const a0=(1-fx)*(1-fy)*src[p0+3],a1=fx*(1-fy)*src[p1+3],a2=(1-fx)*fy*src[p2+3],a3=fx*fy*src[p3+3],a=a0+a1+a2+a3;
+   if(a>0){dst[d]=(src[p0]*a0+src[p1]*a1+src[p2]*a2+src[p3]*a3)/a;dst[d+1]=(src[p0+1]*a0+src[p1+1]*a1+src[p2+1]*a2+src[p3+1]*a3)/a;dst[d+2]=(src[p0+2]*a0+src[p1+2]*a1+src[p2+2]*a2+src[p3+2]*a3)/a;dst[d+3]=a}
+  }
+  g.putImageData(output,0,0);return c;
+ }catch(error){console.warn('V695 limb stride unavailable:',type,error);return source;}
+}
+function monsterStrideV693(type,frame,source){return monsterStrideV695(type,frame,source)}
 function monsterSurfaceV577(type,frame){
  const key=type+'@'+frame,known=monsterFramesV577.get(key);if(known)return known;
  const info=monsterSourceV577[type];let c,g;
- if(info?.frames&&monsterLegacyImagesV578[info.sheet]?.naturalWidth){
+ if(type==='brute'&&bruteUserAtlasImageV702.naturalWidth){
+  c=bruteUserSpriteV702(0,null);
+  c=monsterStrideV693(type,frame,c);
+ }else if(info?.frames&&monsterLegacyImagesV578[info.sheet]?.naturalWidth){
   const im=monsterLegacyImagesV578[info.sheet],b=info.frames[frame],w=b[2]-b[0],h=b[3]-b[1];
   // Individual painted poses have different bounds. A common surface and foot anchor
   // keep their body scale and ground position steady without altering source PNGs.
@@ -12649,26 +15396,72 @@ function monsterSurfaceV577(type,frame){
   const im=ART[enemyAppearanceAssetV516(type)],per=actorMipCacheV424.get(im);let mip=per?.get(256);if(!mip&&per)for(const q of per.values())if(!mip||Math.abs(q.bucket-256)<Math.abs(mip.bucket-256))mip=q;
   if(!mip?.source)return null;
   const w=mip.w,h=mip.h;c=monsterCanvasV577(w,h);g=c.getContext('2d');
-  // Exact original surface is the load-error fallback; never split or stretch anatomy.
+  // Preserve the online artwork and cache visual-only limb poses for these types.
   g.drawImage(mip.source,0,0);
+  if(monsterStrideTypeV693(type))c=monsterStrideV693(type,frame,c);
  }
  c.complete=true;c.naturalWidth=c.width;c.naturalHeight=c.height;c._actor=true;c._spriteCrop=[0,0,c.width,c.height];c._sourceReleasedV425=true;c._motionV577={type,frame};c._clarityV574={kind:'enemy',base:gpuEnemyBaseSizeV426({type:type.replace('legacy_','')})};
+ if(type==='brute')c._basicRenderScaleV698=1.062;
  actorMipCacheV424.set(c,new Map([[384,{source:c,w:c.width,h:c.height,bucket:384}]]));monsterFramesV577.set(key,c);return c;
 }
-function monsterPrepareV577(){if(monsterPreparedV577||!monsterAllReadyV578())return;for(const type of GPU_TYPES_V426)for(let frame=0;frame<4;frame++)monsterSurfaceV577(type,frame);monsterPreparedV577=true}
+function monsterPrepareV577(){if(monsterPreparedV577||!monsterAllReadyV578())return;for(const type of GPU_TYPES_V426){for(let frame=0;frame<4;frame++)monsterSurfaceV577(type,frame);if(monsterStrideTypeV693(type))for(const frame of [4,5,6,7,8,9])monsterSurfaceV577(type,frame)}monsterPreparedV577=true}
+
+// Build a single bounded atlas of silhouettes from the same cached frames used
+// by the actual enemy bodies; no monster-specific shadow coordinates are needed.
+function enemyShadowFrameAtlasV697(base){
+ const oldRatios={...gpuShadowRatioV439},keys=[...monsterFramesV577.keys()];
+ const unique=keys.filter(key=>{const i=key.lastIndexOf('@'),type=key.slice(0,i),frame=key.slice(i+1);return !(monsterStrideTypeV693(type)&&frame==='3'&&monsterFramesV577.has(type+'@0'))});
+ const baseOnly=GPU_TYPES_V426.filter(type=>!monsterFramesV577.has(type+'@0'));
+ const count=Math.max(1,unique.length+baseOnly.length),cols=Math.ceil(Math.sqrt(count)),rows=Math.ceil(count/cols),cell=Math.min(224,Math.floor(2048/Math.max(cols,rows)));
+ const canvas=monsterCanvasV577(cols*cell,rows*cell),g=canvas.getContext('2d'),uv={};g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+ function slot(i){const x=i%cols*cell,y=Math.floor(i/cols)*cell;return {x,y,uv:[x/canvas.width,y/canvas.height,(x+cell)/canvas.width,(y+cell)/canvas.height]}}
+ function copyBase(type,pos,key){
+  const q=base?.uv?.[type],ratio=oldRatios[type];if(!q||!(ratio>0))return false;
+  g.drawImage(base.canvas,q[0]*base.canvas.width,q[1]*base.canvas.height,(q[2]-q[0])*base.canvas.width,(q[3]-q[1])*base.canvas.height,pos.x,pos.y,cell,cell);
+  uv[key]=pos.uv;gpuShadowRatioV439[key]=ratio;return true;
+ }
+ for(let i=0;i<baseOnly.length;i++)copyBase(baseOnly[i],slot(i),baseOnly[i]);
+ for(let i=0;i<unique.length;i++){
+  const key=unique[i],cut=key.lastIndexOf('@'),type=key.slice(0,cut),frame=key.slice(cut+1),im=monsterFramesV577.get(key),pos=slot(baseOnly.length+i);
+  const hadMask=shadowMasksV421.has(im),hadComposite=enemyShadowCompositeV425.has(im);let shape=null;
+  try{shape=enemyShadowSpriteV425(im)}catch(error){console.warn('V697 shadow frame fallback:',key,error)}
+  if(shape?.surface&&shape.D>0&&shape.side>0){
+   const image=shape.surface,scale=Math.min((cell-4)/image.width,(cell-4)/image.height),w=image.width*scale,h=image.height*scale;
+   g.drawImage(image,pos.x+(cell-w)/2,pos.y+(cell-h)/2,w,h);uv[key]=pos.uv;gpuShadowRatioV439[key]=shape.side/shape.D;
+  }else if(frame==='0')copyBase(type,pos,key);
+  // Atlas owns the pixels now; do not retain transient full-size masks for
+  // every animation frame solely because the GPU atlas was generated.
+  if(!hadComposite)enemyShadowCompositeV425.delete(im);
+  if(!hadMask)shadowMasksV421.delete(im);
+ }
+ for(const type of GPU_TYPES_V426){
+  const first=type+'@0';if(uv[first]){uv[type]=uv[first];gpuShadowRatioV439[type]=gpuShadowRatioV439[first];}
+  const hit=type+'@3';if(monsterStrideTypeV693(type)&&uv[first]&&monsterFramesV577.has(hit)){uv[hit]=uv[first];gpuShadowRatioV439[hit]=gpuShadowRatioV439[first];}
+ }
+ return {canvas,uv};
+}
 
 const monsterMakeAtlasBaseV577=makeEnemyAtlasV426;
 makeEnemyAtlasV426=function(shadow=false){
- const base=monsterMakeAtlasBaseV577(shadow);if(shadow||!monsterAllReadyV578())return base;monsterPrepareV577();
- const cell=256,cols=4,entries=[...monsterFramesV577.keys()],count=GPU_TYPES_V426.length+entries.length,rows=Math.ceil(count/cols),c=monsterCanvasV577(cols*cell,rows*cell),g=c.getContext('2d'),uv={...base.uv};
- g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(base.canvas,0,0);
- // The old UV rows must also be normalized to the enlarged texture.
- for(const key of Object.keys(uv)){const q=uv[key];uv[key]=[q[0],q[1]*base.canvas.height/c.height,q[2],q[3]*base.canvas.height/c.height]}
- for(let i=0;i<entries.length;i++){
-  const key=entries[i],source=monsterFramesV577.get(key),index=GPU_TYPES_V426.length+i,x=index%cols*cell,y=Math.floor(index/cols)*cell,scale=(cell-12)/Math.max(source.width,source.height),w=source.width*scale,h=source.height*scale,outlined=claritySpriteV574(source,gpuEnemyBaseSizeV426({type:key.split('@')[0].replace('legacy_','')}));
+ const base=monsterMakeAtlasBaseV577(shadow);if(!monsterAllReadyV578())return base;monsterPrepareV577();if(shadow)return enemyShadowFrameAtlasV697(base);
+ const cell=224,cols=9,entries=[...monsterFramesV577.keys()];
+ // Base and hurt/idle use the same original pixels for the four stride types.
+ // Share their slots so eight poses fit the existing 2016px mobile atlas.
+ const baseKeys=GPU_TYPES_V426.filter(key=>!monsterStrideTypeV693(key)||!monsterFramesV577.has(key+'@0'));
+ const uniqueEntries=entries.filter(key=>{const cut=key.lastIndexOf('@'),type=key.slice(0,cut);return !(monsterStrideTypeV693(type)&&key.slice(cut+1)==='3'&&monsterFramesV577.has(type+'@0'))});
+ const count=baseKeys.length+uniqueEntries.length,rows=Math.ceil(count/cols),c=monsterCanvasV577(cols*cell,rows*cell),g=c.getContext('2d'),uv={};
+ g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+ for(let i=0;i<baseKeys.length;i++){
+  const key=baseKeys[i],q=base.uv[key];if(!q)continue;const x=i%cols*cell,y=Math.floor(i/cols)*cell;
+  g.drawImage(base.canvas,q[0]*base.canvas.width,q[1]*base.canvas.height,(q[2]-q[0])*base.canvas.width,(q[3]-q[1])*base.canvas.height,x,y,cell,cell);
+  uv[key]=[x/c.width,y/c.height,(x+cell)/c.width,(y+cell)/c.height];
+ }
+ for(let i=0;i<uniqueEntries.length;i++){
+  const key=uniqueEntries[i],source=monsterFramesV577.get(key),index=baseKeys.length+i,x=index%cols*cell,y=Math.floor(index/cols)*cell,scale=(cell*244/256)/Math.max(source.width,source.height),w=source.width*scale,h=source.height*scale,outlined=claritySpriteV574(source,gpuEnemyBaseSizeV426({type:key.split('@')[0].replace('legacy_','')}));
   if(outlined){const pad=outlined.pad*scale;g.drawImage(outlined.source,x+(cell-w)/2-pad,y+(cell-h)/2-pad,outlined.source.width*scale,outlined.source.height*scale)}else g.drawImage(source,x+(cell-w)/2,y+(cell-h)/2,w,h);
   uv[key]=[x/c.width,y/c.height,(x+cell)/c.width,(y+cell)/c.height];
  }
+ for(const type of GPU_TYPES_V426)if(monsterStrideTypeV693(type)&&uv[type+'@0']){uv[type]=uv[type+'@0'];uv[type+'@3']=uv[type+'@0'];}
  monsterAtlasBuildsV577++;return {canvas:c,uv};
 };
 
@@ -12681,16 +15474,18 @@ renderedEnemy=function(e){if(monsterMotionV577.eligible(e)&&monsterImageV577.nat
 const monsterGpuPoseBaseV577=gpuEnemyVisualV426;gpuEnemyVisualV426=function(e){const v=monsterGpuPoseBaseV577(e);if(!monsterMotionV577.eligible(e))return v;const s=monsterMotionV577.state(e),p=monsterSourceV577[enemyAppearanceKeyV516(e)],action=s.mode==='windup'?-1:s.mode==='attack'?1:0;
  return {...v,bob:p?-v.size*.20:v.bob,rot:v.rot+action*.055,sx:v.sx*(1+(action<0?-.045:action>0?.06:0)),sy:v.sy*(1+(action<0?-.055:action>0?.035:0))};
 };
-const monsterEnemyDrawBaseV577=drawEnemy;drawEnemy=function(e,shadowOnly=false){if(!monsterMotionV577.eligible(e))return monsterEnemyDrawBaseV577(e,shadowOnly);monsterMotionV577.state(e);const size=e.elite?(e.midVisualSizeV596||68):gpuEnemyBaseSizeV426(e),direct=monsterSourceV577[enemyAppearanceKeyV516(e)];ctx.save();if(direct&&!shadowOnly)ctx.translate(0,-size*.20);try{return monsterEnemyDrawBaseV577(e,shadowOnly)}finally{ctx.restore()}};
+const monsterEnemyDrawBaseV577=drawEnemy;drawEnemy=function(e,shadowOnly=false){if(!monsterMotionV577.eligible(e))return monsterEnemyDrawBaseV577(e,shadowOnly);monsterMotionV577.state(e);const size=e.elite?(e.midVisualSizeV596||68):gpuEnemyBaseSizeV426(e),direct=monsterSourceV577[enemyAppearanceKeyV516(e)];if(!direct||shadowOnly)return monsterEnemyDrawBaseV577(e,shadowOnly);ctx.save();ctx.translate(0,-size*.20);try{return monsterEnemyDrawBaseV577(e,shadowOnly)}finally{ctx.restore()}};
 
 // Ordinary deaths keep the attack/impact pose while the body falls in the hit direction.
 const monsterEchoBaseV577=spawnDeathEcho;spawnDeathEcho=function(e){const previous=deathEchoes.at(-1),out=monsterEchoBaseV577(e),d=deathEchoes.at(-1);if(d&&d!==previous&&monsterMotionV577.eligible(e)){d.motionTypeV577=enemyAppearanceKeyV516(e);d.motionFrameV577=3;const s=e.arcShockV576;if(s){d.vx=Math.cos(s.a)*(s.strong?165:95);d.vy=Math.sin(s.a)*(s.strong?165:95)-12;d.life=d.max=s.strong?.62:.48;d.spin=Math.cos(s.a)*1.4}}return out};
 const monsterKillBaseV577=killEnemy;killEnemy=function(e){const wasDead=e?.dead,previous=deathEchoes.at(-1),out=monsterKillBaseV577(e);if(e&&!wasDead&&e.dead&&monsterMotionV577.eligible(e)&&deathEchoes.at(-1)===previous)spawnDeathEcho(e);return out};
 const monsterEchoRenderV577=renderedEnemy;renderedEnemy=function(e){if(e.motionTypeV577){const surface=monsterSurfaceV577(e.motionTypeV577,e.motionFrameV577??3);if(surface)return surface}return monsterEchoRenderV577(e)};
+const basicAttackRenderedBaseV698=renderedEnemy;renderedEnemy=function(e){const key=basicAttackFrameKeyV698(e);return (key&&basicAttackFramesV698.get(key))||basicAttackRenderedBaseV698(e)};
 
 window.__EVOLVE_MONSTER_MOTION_V578__=window.__EVOLVE_MONSTER_MOTION_V577__={ready:monsterReadyV577,read:()=>({...monsterMotionV577.read(),atlasReady:monsterAllReadyV578(),error:monsterImageErrorV577,cachedFrames:monsterFramesV577.size,gpuAtlasBuilds:monsterAtlasBuildsV577,referenceTypes:Object.keys(monsterSourceV577),paintedOriginalTypes:Object.keys(monsterLegacyDataV578.types),atlasCount:1+monsterLegacyImagesV578.length,gpuEnabled:gpuEnemyBatchEnabledV426&&gpuEnemyBatchReadyV426&&gpuWorldReadyV428})};
 if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_MONSTER_MOTION_V577__.test={frame:e=>monsterMotionV577.frame(e),state:e=>({...monsterMotionV577.state(e)}),advance:dt=>monsterMotionV577.step(dt),surface:(type,frame)=>monsterSurfaceV577(type,frame),gpuPose:e=>gpuEnemyVisualV426(e),gpuKey:e=>monsterMotionV577.key(e),rendered:e=>renderedEnemy(e),prepare:monsterPrepareV577,forceWalk(e,phase){const s=monsterMotionV577.init(e);s.phase=phase;s.moving=true;s.attack=0;s.warning=false;delete e.arcShockV576;e.hit=0;e.telegraphing=null;e.dashPrep=e.chargePrep=e.burst=0;frozenFrameDrawnV438=false},gpu(value){const old=gpuEnemyBatchEnabledV426;gpuEnemyBatchEnabledV426=!!value&&gpuEnemyBatchReadyV426&&gpuWorldReadyV428;frozenFrameDrawnV438=false;return old}};
 function monsterGpuKeyV577(e){const key=monsterMotionV577.key(e);return monsterFramesV577.has(key)?key:enemyAppearanceKeyV516(e)}
+function monsterShadowGpuKeyV697(e){const key=monsterGpuKeyV577(e);if(gpuEnemyShadowUVV426[key]&&gpuShadowRatioV439[key]>0)return key;const base=enemyAppearanceKeyV516(e);return gpuEnemyShadowUVV426[base]&&gpuShadowRatioV439[base]>0?base:null}
 
 // WEB-12: a single stand-to-charge field device. Damage follows the visible wave front.
 function createRedPulseDeviceV579(host){
@@ -12780,7 +15575,10 @@ let arenaEdgeSerialV579=0;
 function placeArenaAddV579(e){const a=bossArena;if(!a?.v526||!a.active||!e||e.dead||e.finalBoss)return false;const points=centeredArenaEdgesV579(a,e.r),offset=arenaEdgeSerialV579++%points.length;
  for(let i=0;i<points.length;i++){const p=points[(offset+i*29)%points.length];if(!terrainBodyClearV505(p,e.r+1)||enemies.some(q=>q!==e&&!q.dead&&Math.hypot(q.x-p.x,q.y-p.y)<e.r+(q.r||8)+5))continue;e.x=p.x;e.y=p.y;e.vx=e.vy=e.kx=e.ky=0;e.bossArenaBornV579=true;e.mapDoorSpawnV562=true;e.farLife=0;constrainArenaV526(e,e.r);return true;}e.dead=true;e.despawnedV579=true;return false;
 }
-const arenaSpawnBaseV579=spawnEnemy;spawnEnemy=function(...args){const e=arenaSpawnBaseV579(...args);if(e&&!e.dead&&bossArena?.active){if(e.finalBoss){e.x=WORLD_W/2;e.y=WORLD_H/2;}else placeArenaAddV579(e);}return e};
+const arenaSpawnBaseV579=spawnEnemy;spawnEnemy=function(...args){const e=arenaSpawnBaseV579(...args);if(e&&!e.dead){
+ if(e.ordinarySpawn&&!(evolveAdminEnabledV585&&upgradeSpawnPermissionV593))stageFlowV526.ordinaryTypesSeen?.add(e.type);
+ if(bossArena?.active){if(e.finalBoss){e.x=WORLD_W/2;e.y=WORLD_H/2;}else placeArenaAddV579(e);}
+ }return e};
 const arenaMoveBaseV579=moveTerrainBodyV418;moveTerrainBodyV418=function(o,...args){const out=arenaMoveBaseV579(o,...args);if(o===player||o?.type&&Number.isFinite(o.hp))constrainArenaV526(o,o.r||args[2]||10);return out};
 const arenaResolveBaseV579=resolveTerrainBody;resolveTerrainBody=function(o,...args){const out=arenaResolveBaseV579(o,...args);if(o===player||o?.type&&Number.isFinite(o.hp))constrainArenaV526(o,o.r||args[0]||10);return out};
 const arenaUpdateBaseV579=update;update=function(...args){const out=arenaUpdateBaseV579(...args);if(bossArena?.v526&&bossArena.active){for(const e of enemies)if(!e.dead){if(e.finalBoss&&e.arrivalInvuln){e.x=e.arrivalStartX=e.arrivalTargetX=WORLD_W/2;e.y=e.arrivalStartY=e.arrivalTargetY=WORLD_H/2;}constrainArenaV526(e,e.r)}constrainArenaV526(player,player.r)}return out};
@@ -12880,7 +15678,7 @@ function cinematicClearInputV580(){joy.active=false;joy.dx=joy.dy=0;for(const ke
 setBossWarningV526=function(on){
  const el=on?ensureBossWarningV526():bossWarningNodeV526;if(!el)return;el.hidden=!on;stageFlowV526.warningActive=!!on;
  if(!on){cinematicStateV580.active=false;return;}
- const spec=stageSpecV526(),kind=spec.bossKind==='venom'?'venom':'bio',elapsed=clamp(t-297,0,3),cfg=feedbackCfg(),reduced=!!cfg.reducedMotion,ko=homeLanguageV522()==='ko';
+ const spec=stageSpecV526(),kind=spec.bossKind==='venom'?'venom':'bio',elapsed=clamp(t-(spec.warningAt??spec.finalAt-BOSS_WARNING_SECONDS),0,BOSS_WARNING_SECONDS),cfg=feedbackCfg(),reduced=!!cfg.reducedMotion,ko=homeLanguageV522()==='ko';
  if(!cinematicStateV580.active||cinematicStateV580.kind!==kind){cinematicStateV580.serial++;cinematicClearInputV580();}
  Object.assign(cinematicStateV580,{active:true,kind,elapsed,reduced});el.dataset.kind=kind;el.setAttribute('aria-label',(kind==='venom'?'VENOM TITAN':'BIO TITAN')+(ko?' 보스 출현':' incoming'));
  el.querySelector('.cineNameV580 span').textContent=kind==='venom'?'VENOM TITAN':'BIO TITAN';
@@ -12891,11 +15689,11 @@ setBossWarningV526=function(on){
 warningTestV550=function(){
  const s=bossTestV550;if(!s||s.state!=='warning')return;
  if(!['bio','venom'].includes(s.kind)){if(bossWarningNodeV526?.dataset.cinematicV580){bossWarningNodeV526.remove();bossWarningNodeV526=null;cinematicStateV580.active=false;}const factory=ensureBossWarningV526;try{ensureBossWarningV526=cinematicLegacyEnsureV580;return cinematicLegacyWarningV580();}finally{ensureBossWarningV526=factory;}}
- const clock=t,spec=stageSpecV526;try{t=297+s.elapsed;stageSpecV526=(...args)=>({...spec(...args),bossKind:s.kind,phase:s.phase});setBossWarningV526(running&&!paused&&!choosing&&!rewardChoosing&&!ended);}finally{t=clock;stageSpecV526=spec;}
+ const clock=t,spec=stageSpecV526;try{t=STAGE_FIGHT_SECONDS-BOSS_WARNING_SECONDS+s.elapsed;stageSpecV526=(...args)=>({...spec(...args),bossKind:s.kind,phase:s.phase});setBossWarningV526(running&&!paused&&!choosing&&!rewardChoosing&&!ended);}finally{t=clock;stageSpecV526=spec;}
 };
 const cinematicUpdateBaseV580=update;update=function(dt,...args){if(cinematicStateV580.active&&running&&!paused&&!ended&&!choosing&&!rewardChoosing){cinematicClearInputV580();player.inv=Math.max(player.inv,Math.max(0,dt)+.18);}return cinematicUpdateBaseV580(dt,...args)};
 window.__EVOLVE_CINEMATIC_V580__={ready:cinematicReadyV580,read:()=>({...cinematicStateV580,ready:cinematicFramesV580.size===2,error:cinematicErrorV580,frameCounts:Object.fromEntries([...cinematicFramesV580].map(([k,v])=>[k,v.length])),visible:!!bossWarningNodeV526&&!bossWarningNodeV526.hidden})};
-if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_CINEMATIC_V580__.test={pose:cinematicPoseV580,surface:(kind,frame)=>cinematicFramesV580.get(kind)?.[frame],paint:(elapsed,reduced=false)=>paintCinematicV580(elapsed,reduced),show:(kind,elapsed)=>{const clock=t,old=stageSpecV526;try{t=297+elapsed;stageSpecV526=()=>({...old(),bossKind:kind});setBossWarningV526(true);}finally{t=clock;stageSpecV526=old;}},hide:()=>setBossWarningV526(false)};
+if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_CINEMATIC_V580__.test={pose:cinematicPoseV580,surface:(kind,frame)=>cinematicFramesV580.get(kind)?.[frame],paint:(elapsed,reduced=false)=>paintCinematicV580(elapsed,reduced),show:(kind,elapsed)=>{const clock=t,old=stageSpecV526;try{t=STAGE_FIGHT_SECONDS-BOSS_WARNING_SECONDS+elapsed;stageSpecV526=()=>({...old(),bossKind:kind});setBossWarningV526(true);}finally{t=clock;stageSpecV526=old;}},hide:()=>setBossWarningV526(false)};
 
 // WEB-18: five consecutive presses of the real footer CODEX button reveal admin tools.
 // No administrator flag is persisted; reopening the game always starts in normal mode.
@@ -13053,7 +15851,7 @@ const playerLegacyDrawV586=drawPlayer;drawPlayer=function(shadowOnly=false){
  const size=playerArtV586.displaySize,a=playerBodyAngleV590(),pose=playerFacingV587(a,playerMotionV586.facing);playerMotionV586.facing=pose.facing;
  if(shadowOnly){castSpriteShadowV421(frame,player.x,player.y+14,size,pose.rotation,pose.facing,1,.48);return;}
  drawPlayerGroundV165(46,a);drawEvoDominanceAura(46);
- const blink=(player.hurtBlink||0)>0&&Math.floor((.5-player.hurtBlink)/.0625)%2===0?.38:1;
+ const blink=hitBlinkAlpha(player.hurtBlink||0);
  drawSpriteImage(frame,player.x,player.y,size,pose.rotation,blink,0,pose.facing,1);
  if(frenzy>0)stamp('vfx/core_ring',player.x,player.y,64,t*.3,.25);
  if((player.shieldHP||0)>0){ctx.save();ctx.strokeStyle='#81ddff';ctx.globalAlpha=.66;ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(player.x,player.y,Math.max(53*playerWorldScaleV603(),player.r*2.1),0,TAU);ctx.stroke();ctx.restore();}
@@ -13184,7 +15982,7 @@ drawPlayer=function(shadowOnly=false){
  const a=playerBodyAngleV590(),pose=playerFacingV587(a,playerMotionV586.facing);playerMotionV586.facing=pose.facing;
  if(shadowOnly){castSpriteShadowV421(frame,player.x,player.y+14,size,pose.rotation,pose.facing,1,.48);return;}
  drawPlayerGroundV165(46,a);drawEvoDominanceAura(46);
- const blink=(player.hurtBlink||0)>0&&Math.floor((.5-player.hurtBlink)/.0625)%2===0?.38:1;
+ const blink=hitBlinkAlpha(player.hurtBlink||0);
  drawSpriteImage(frame,player.x,player.y,size,pose.rotation,blink,0,pose.facing,1);drawArmItemsV589(a,blink);
  if(frenzy>0)stamp('vfx/core_ring',player.x,player.y,64,t*.3,.25);
  if((player.shieldHP||0)>0){ctx.save();ctx.strokeStyle='#81ddff';ctx.globalAlpha=.66;ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(player.x,player.y,Math.max(53*playerWorldScaleV603(),player.r*2.1),0,TAU);ctx.stroke();ctx.restore();}
@@ -13337,7 +16135,7 @@ window.__EVOLVE_MOVEMENT_FIELD_V590__={read:()=>({...playerFacingStateV590.read(
 if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_MOVEMENT_FIELD_V590__.test={recordAttack:recordWeaponAttackV590,move:playerMovementStepV590,reset:()=>playerFacingStateV590.reset(0),weaponAngle:side=>armItemAngleV589(side,playerBodyAngleV590()),safeFoot:redPulseFootClearV590,safeSite:redPulseSiteClearV590,spawnPoint:redPulseReachablePointV590,resetSampler:()=>fieldSpawnSamplerV590.reset()};
 
 // WEB-24: slower, denser ordinary hordes with one consistent combat role per type.
-const HORDE_RULES_V591=Object.freeze({movementMultiplier:.5,spawnMultiplier:1.95,fieldSpreadSeconds:1.56,fieldLifeSeconds:2.36,stageLevelCap:null});
+const HORDE_RULES_V591=Object.freeze({movementMultiplier:.5,fieldSpreadSeconds:1.56,fieldLifeSeconds:2.36,stageLevelCap:null});
 function ordinaryEnemyV591(e){return !!e&&!e.boss&&!e.finalBoss&&!e.elite&&!e.midBoss&&!e.nemesis&&!e.worldHotspot;}
 function enemyMoveScaleV591(e){return ordinaryEnemyV591(e)?HORDE_RULES_V591.movementMultiplier:1;}
 function enemyAttackRoleV591(e){
@@ -13349,16 +16147,13 @@ function enemyAttackRoleV591(e){
 }
 function enemyContactAllowedV591(e){return !!e&&!e.dead;}
 function enemyWarningAllowedV591(z){return !ordinaryEnemyV591(z?.owner);}
-function hordeSpawnDelayV591(delay,major){return major?delay:delay/HORDE_RULES_V591.spawnMultiplier;}
 function hordeDensityV591(density,hard,major){return major?density:Math.min(hard,Math.round(Math.round(density*1.5)*1.3));}
 
-const hordeSpawnRateBaseV591=spawnRate,hordeDensityBaseV591=combatDensityCap,hordeWaveBaseV591=stageWaveDefV526;
-function hordeMajorActiveV591(){return enemies.some(e=>!e.dead&&(e.finalBoss||e.elite||e.nemesis));}
-spawnRate=function(...args){return hordeSpawnDelayV591(hordeSpawnRateBaseV591(...args),hordeMajorActiveV591());};
+const hordeDensityBaseV591=combatDensityCap,hordeWaveBaseV591=stageWaveDefV526;
 combatDensityCap=function(){return Number.POSITIVE_INFINITY;};
 stageWaveDefV526=function(...args){const def=hordeWaveBaseV591(...args);return {...def,make:()=>def.make().map(([type,count])=>[type,Math.ceil(Math.ceil(count*1.5)*1.3)])};};
 window.__EVOLVE_NO_CAP_V634__={enabled:true,policy:'gear-gated-no-live-enemy-caps',read:()=>({live:livingCount(),gridLive:enemyLiveCountV425,visible:visibleNormalsV428.length+visibleSpecialsV428.length,stage:meta.stage,clock:t,spawnDelay:spawnRate(),killRate:hordeKps,gpuCapacity:GPU_WORLD_INSTANCE_CAP_V428,perfMode,hardCap:null,hpAssist:false,autoDifficulty:false})};
-window.__EVOLVE_HORDE_ROLES_V591__={read:()=>({...HORDE_RULES_V591,ordinaryWarnings:false,roles:{crawler:'melee',brute:'melee',runner:'charge',embermaw:'charge',spitter:'ranged',froststalker:'ranged',warden:'support',symbiote:'support'},majorEncounterUnchanged:true,spawnDelay:spawnRate(),baselineSpawnDelay:hordeSpawnRateBaseV591(),density:combatDensityCap(),baselineDensity:hordeDensityBaseV591(),hardLimit:runtimeCaps().enemyHard,level:player.level,levelLimited:stageLevelLimitedV521(),physical_Galaxy_S23_plus_tested:false})};
+window.__EVOLVE_HORDE_ROLES_V591__={read:()=>({...HORDE_RULES_V591,ordinaryWarnings:false,roles:{crawler:'melee',brute:'melee',runner:'charge',embermaw:'charge',spitter:'ranged',froststalker:'ranged',warden:'support',symbiote:'support'},majorEncounterUnchanged:true,spawnDelay:spawnRate(),baselineSpawnDelay:gp01SpawnRateV657(),density:combatDensityCap(),baselineDensity:hordeDensityBaseV591(),hardLimit:runtimeCaps().enemyHard,level:player.level,levelLimited:stageLevelLimitedV521(),physical_Galaxy_S23_plus_tested:false})};
 if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_HORDE_ROLES_V591__.test={role:enemyAttackRoleV591,contact:enemyContactAllowedV591,speedScale:enemyMoveScaleV591,warning:enemyWarningAllowedV591,wave:index=>({baseline:hordeWaveBaseV591(index).make(),current:stageWaveDefV526(index).make()}),xp:addXP,need:xpNeedForLevel,context:()=>({player,enemies,eBullets,telegraphs,biomeHazards,drops,state,rebuild:rebuildEnemyGridV424,step:dt=>update(dt),draw,paused:()=>paused,choosing:()=>choosing,clock:()=>t})};
 
 // WEB-25: unobtrusive hit-only health bars, grouped volley warnings and a shared tape layout.
@@ -13450,7 +16245,7 @@ function playerWorldScaleV603(){return playerStartScaleV603*upgradeBodyScaleV593
 function upgradeBladeRateV593(){return 1+upgradeRunV593.bladeHaste;}
 function upgradeGunRateV593(){return 1+upgradeRunV593.gunHaste;}
 function upgradeGunRangeV593(){return Math.min(playerBasicRangeV552()*(1+upgradeRunV593.gunRange),screenCombatRangeCapV637());}
-function upgradeBladeReachV593(base){return Math.min(base*(1+upgradeRunV593.bladeRange),screenCombatRangeCapV637());}
+function upgradeBladeReachV593(base){return Math.min(base*(1+upgradeRunV593.bladeRange)*(CORE_BASE_RUNTIME_V677.current().range/100),screenCombatRangeCapV637());}
 function upgradeSetBodyV593(){
  const scale=upgradeBodyScaleV593();player.r=upgradeRunV593.baseRadius*scale;playerArtV586.displaySize=upgradeRunV593.baseSize*scale;
  resolveTerrainBody(player,player.r);fieldSpawnSamplerV590.reset();
@@ -13490,14 +16285,16 @@ const UPGRADE_CARDS_V593=[
  {id:'regen',group:'shell',row:3,name:['재생','REGENERATION'],stat:'regen',base:1,lines:v=>[upgradeTextV593('5초마다 체력 +','Health / 5s +')+upgradeNumberV593(v)]}
 ];
 function upgradeValueV593(card,tier){
- const r=UPGRADE_RARITIES_V593[tier];let n=card.count?r.count:(card.base||0)*r.mult;
+ const r=UPGRADE_RARITIES_V593[tier];
+ const multiplier=r.id==='rare'&&card.organ!=='arm'&&!['gun','blade','bare'].includes(card.group)?1.4:r.mult;
+ let n=card.count?r.count:(card.base||0)*multiplier;
  if(card.stat==='bladeCrit')n=Math.min(n,1-upgradeRunV593.bladeCrit);return n;
 }
 function upgradeLinesV593(card,tier){
  const n=upgradeValueV593(card,tier);if(card.lines)return card.lines(n);
  return [upgradeTextV593(...card.label)+' +'+(card.unit==='points'?upgradePercentV593(n)+'p':card.unit==='percent'?upgradePercentV593(n):upgradeNumberV593(n))];
 }
-function upgradePartV593(card){return {gun:upgradeTextV593('팔','ARM'),blade:upgradeTextV593('팔','ARM'),legs:upgradeTextV593('발','FEET'),shell:upgradeTextV593('외피','SHELL')}[card.group];}
+function upgradePartV593(card){return {gun:upgradeTextV593('메인팔','MAIN ARM'),blade:upgradeTextV593('메인팔','MAIN ARM'),legs:upgradeTextV593('발','FEET'),shell:upgradeTextV593('외피','SHELL')}[card.group];}
 function upgradeApplyV593(card,tier){
  const amount=upgradeValueV593(card,tier);if(card.stat)upgradeRunV593[card.stat]+=amount;else card.apply(amount);
  upgradeRunV593.selected++;upgradeRunV593.taken[card.id]=(upgradeRunV593.taken[card.id]||0)+1;
@@ -13577,7 +16374,7 @@ const upgradeResetBaseV593=reset;
 reset=function(...args){playerArtV586.displaySize=upgradeRunV593.baseSize;const result=upgradeResetBaseV593(...args);upgradeResetV593();armItemsRefreshV589();return result;};
 const upgradeHomeBaseV593=returnToHome;
 returnToHome=function(...args){playerArtV586.displaySize=upgradeRunV593.baseSize;upgradeRunV593.mode=null;upgradeBleedsV593.clear();const result=upgradeHomeBaseV593(...args);armItemsRefreshV589();return result;};
-window.__EVOLVE_UPGRADE_CARDS_V593__={read:()=>({version:593,experiencePerLevel:'16 + 4*level + 0.2*level^2',cards:UPGRADE_CARDS_V593.length,rarities:UPGRADE_RARITIES_V593.map(r=>({...r})),run:{...upgradeRunV593,highest:{...upgradeRunV593.highest},taken:{...upgradeRunV593.taken}},bodyScale:upgradeBodyScaleV593(),bleeding:upgradeBleedsV593.size,art:upgradeArtV593.path,physical_Galaxy_S23_plus_tested:false})};
+window.__EVOLVE_UPGRADE_CARDS_V593__={read:()=>({version:593,experiencePerLevel:[...STAGE_XP_REQUIREMENTS],cards:UPGRADE_CARDS_V593.length,rarities:UPGRADE_RARITIES_V593.map(r=>({...r})),run:{...upgradeRunV593,highest:{...upgradeRunV593.highest},taken:{...upgradeRunV593.taken}},bodyScale:upgradeBodyScaleV593(),bleeding:upgradeBleedsV593.size,art:upgradeArtV593.path,physical_Galaxy_S23_plus_tested:false})};
 if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_UPGRADE_CARDS_V593__.test={equip:upgradeEquipV593,cards:UPGRADE_CARDS_V593,pool:upgradePoolV593,roll:upgradeRollV593,lines:upgradeLinesV593,value:upgradeValueV593,apply:(id,tier=0)=>{const c=UPGRADE_CARDS_V593.find(c=>c.id===id);if(!c)throw Error('Unknown card');upgradeApplyV593(c,tier);},reset:upgradeResetV593,show:showLevelUp,render:renderLevelChoices,damage:hurtEnemy,need:xpNeedForLevel,context:()=>({player,enemies,state,bullets,step:dt=>update(dt),fire:dt=>firePlayer(dt),draw,grid:rebuildEnemyGridV424,home:returnToHome,xp:addXP,clock:()=>t,choosing:()=>choosing}),bounce:upgradeBounceV593,tag:upgradeTagShotV593};
 
 if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_UPGRADE_CARDS_V593__.test.offer=function(specs){const choose=chooseLevelPicks;try{chooseLevelPicks=()=>specs.map(([id,tier])=>{const c=UPGRADE_CARDS_V593.find(c=>c.id===id);return {kind:id,card:c,tier,title:()=>upgradeTextV593(...c.name),apply:()=>upgradeApplyV593(c,tier)};});choosing=true;$('levelOverlay').style.display='flex';armChoiceInput(260);renderLevelChoices();}finally{chooseLevelPicks=choose;}};
@@ -13779,16 +16576,42 @@ if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_UP
 // V646: mobile sleep can invalidate offscreen WebGL2 even without a contextlost event.
 // Keep AI, HP, hitboxes and game time intact; only switch enemy/structure render to Canvas2D.
 let enemyIdleFallbackV646=false,enemyIdleRecoveriesV646=0,enemyIdleHiddenAtV646=0;
+// V649: preserve an explicitly enabled GPU preference after transient idle/context
+// failures. Bounded, delayed probes avoid trapping 800 enemies on slow Canvas2D.
+// No new GPU context is created here; the existing context-restored handler owns it.
+let enemyGpuRetryAtV649=0,enemyGpuRetryFailuresV649=0,enemyGpuRetrySuccessesV649=0;
+const enemyGpuRetryDelaysV649=[1500,5000,15000];
 function recoverEnemyVisibilityV646(reason){
  if(enemyIdleFallbackV646)return;
  enemyIdleFallbackV646=true;enemyIdleRecoveriesV646++;
- gpuEnemyBatchEnabledV426=false;gpuBatchWantedV428=false;
+ // Do not overwrite gpuBatchWantedV428: it is the user toggle/restoration intent.
+ gpuEnemyBatchEnabledV426=false;
+ enemyGpuRetryFailuresV649=0;
+ enemyGpuRetryAtV649=performance.now()+enemyGpuRetryDelaysV649[0];
  frozenFrameDrawnV438=false;
  queueViewportPaintV609(true);
 }
 function canCompositeEnemyWorldV646(){
- if(enemyIdleFallbackV646||!gpuEnemyBatchEnabledV426||!gpuEnemyBatchReadyV426||!gpuWorldReadyV428)return false;
  const gl=gpuEnemyBatchGLV426;
+ if(enemyIdleFallbackV646){
+  if(!gpuBatchWantedV428||enemyGpuRetryFailuresV649>=enemyGpuRetryDelaysV649.length||performance.now()<enemyGpuRetryAtV649)return false;
+  // A missing/restoring GPU is never probed or painted. Canvas2D stays visible.
+  if(gpuContextLostV428||!gl||gl.isContextLost?.()||!gpuEnemyBatchReadyV426||!gpuWorldReadyV428)return false;
+  gpuEnemyBatchEnabledV426=true;
+  try{
+   // One real world composite on the normal body pass: only resume after success.
+   if(compositeWorldSceneV428()){
+    enemyIdleFallbackV646=false;enemyGpuRetryFailuresV649=0;
+    enemyGpuRetrySuccessesV649++;frozenFrameDrawnV438=false;
+    return true;
+   }
+  }catch(err){console.warn('[EVOLVE V649] GPU retry failed; Canvas2D remains active',err);}
+  gpuEnemyBatchEnabledV426=false;
+  enemyGpuRetryFailuresV649++;
+  enemyGpuRetryAtV649=performance.now()+enemyGpuRetryDelaysV649[Math.min(enemyGpuRetryFailuresV649,enemyGpuRetryDelaysV649.length-1)];
+  return false;
+ }
+ if(!gpuEnemyBatchEnabledV426||!gpuEnemyBatchReadyV426||!gpuWorldReadyV428)return false;
  if(gpuContextLostV428||!gl||gl.isContextLost?.()){
   recoverEnemyVisibilityV646('lost-context');return false;
  }
@@ -13803,9 +16626,29 @@ document.addEventListener('visibilitychange',()=>{
 });
 addEventListener('pageshow',event=>{if(event.persisted)recoverEnemyVisibilityV646('bfcache');});
 window.__EVOLVE_IDLE_RECOVERY_V646__={
- read:()=>({fallback:enemyIdleFallbackV646,recoveries:enemyIdleRecoveriesV646,gpu:gpuEnemyBatchEnabledV426,worldReady:gpuWorldReadyV428,live:enemies.filter(e=>!e.dead).length,paused,combatUnchanged:true}),
+ read:()=>({fallback:enemyIdleFallbackV646,recoveries:enemyIdleRecoveriesV646,gpu:gpuEnemyBatchEnabledV426,worldReady:gpuWorldReadyV428,gpuWanted:gpuBatchWantedV428,gpuRetryFailures:enemyGpuRetryFailuresV649,gpuRetrySuccesses:enemyGpuRetrySuccessesV649,live:enemies.filter(e=>!e.dead).length,paused,combatUnchanged:true}),
  simulateLongIdle:()=>{recoverEnemyVisibilityV646('qa');return enemyIdleFallbackV646&&!gpuEnemyBatchEnabledV426;}
 };
+
+// V650: stress API originally captured V426 toggle before V428 rebound it.
+// Late-bind to the actual preference-aware handler so GPU ON/OFF survives sleep.
+const gpuToggleBaseV650=toggleGpuBatchV426;
+toggleGpuBatchV426=function(...args){
+ const wasEnabled=gpuEnemyBatchEnabledV426;
+ const ret=gpuToggleBaseV650(...args);
+ // A deliberate OFF -> ON press may rearm a previously exhausted GPU retry.
+ // Automatic failures still remain capped at three per recovery epoch.
+ if(enemyIdleFallbackV646&&!wasEnabled&&gpuEnemyBatchEnabledV426&&gpuBatchWantedV428){
+  enemyGpuRetryFailuresV649=0;
+  enemyGpuRetryAtV649=performance.now();
+  const b=document.getElementById('stressGpuV426');if(b)b.textContent='GPU BATCH · RECOVERING';
+ }
+ return ret;
+};
+if(window.__EVOLVE_STRESS_TEST_V438__){
+ window.__EVOLVE_STRESS_TEST_V438__.toggleGpu=(...args)=>toggleGpuBatchV426(...args);
+}
+
 
 // Re-entering the same prepared map must not recompose five million collision samples.
 let mapFlightV595=null,mapPrepareCountV595=0,mapReuseCountV595=0;
@@ -13877,7 +16720,7 @@ function midbossTitleV596(e){return (e.midRankV596?homeTextV522(e.midRankV596.en
 function applyMidbossRankV596(e,profile='crusher'){
  if(!e||e.dead||e.finalBoss||e.midRankV596)return e;
  const rank=midbossRankForStageV596(meta.stage||1),stage=meta.stage||1,sc=campaignStageProfile(stage);
- const cap=4200*rank.cap*hpTempoAt(t)*stageScale*threatMods.hp*routeMods.enemyHp*(sc.bossHp||1);
+ const cap=4200*rank.cap*majorHealthMultiplier()*stageScale*threatMods.hp*routeMods.enemyHp*(sc.bossHp||1);
  e.midBaseNameV596=e.eliteName;e.midRankV596=rank;e.midBoss=true;e.midProfileV596=profile;
  e.hp=e.maxHp=Math.max(e.maxHp,Math.min(e.maxHp*rank.hp,cap));e.dmg*=rank.damage;e.spd*=rank.speed;
  e.eliteArmor=Math.max(e.eliteArmor||0,rank.armor);
@@ -13905,9 +16748,6 @@ spawnElite=function(...args){
  return e;
 };
 
-// New appearances join ordinary spawns without replacing any existing species.
-const speciesEnemyTypeBaseV596=enemyType;
-enemyType=function(...args){const type=speciesEnemyTypeBaseV596(...args),entry=Object.entries(NEW_MONSTER_SPECIES_V596).find(([,s])=>s.combatType===type&&(meta.stage||1)>=s.unlock);return entry&&Math.random()<.24?entry[0]:type;};
 
 function enemyIntentV596(e,dt,slowMul,d){
  if(e.dead||e.finalBoss||e.arrivalInvuln||(e.stunned||0)>0)return;
@@ -13920,7 +16760,14 @@ function enemyIntentV596(e,dt,slowMul,d){
   const radial=near?-1.85:far?.9:0,tangent=(near?.48:.72)*(e.strafe||1),sp=e.spd*slowMul;
   e.vx=(tx*radial-ty*tangent)*sp;e.vy=(ty*radial+tx*tangent)*sp;
   // Try the other lateral direction before existing terrain steering resolves the wall.
-  if(terrainHitV418(e.x,e.y,e.x+e.vx*.3,e.y+e.vy*.3,Math.min(e.r,10))){e.strafe=-(e.strafe||1);e.vx=(tx*radial+ty*tangent)*sp;e.vy=(ty*radial-tx*tangent)*sp;}
+  if(terrainHitV418(e.x,e.y,e.x+e.vx*.3,e.y+e.vy*.3,Math.min(e.r,10))){
+   // GP11: a blocked alternate is not a new route. Keep the previous strafe side
+   // for early stages and leave collision/path steering to the terrain navigator.
+   const altX=(tx*radial+ty*tangent)*sp,altY=(ty*radial-tx*tangent)*sp;
+   if(!gp01CoreStages()||!terrainHitV418(e.x,e.y,e.x+altX*.3,e.y+altY*.3,Math.min(e.r,10))){
+    e.strafe=-(e.strafe||1);e.vx=altX;e.vy=altY;
+   }
+  }
  }else if(type==='crawler'||type==='brute'||type==='runner'||type==='embermaw'){
   const sp=e.spd*slowMul,weave=type==='runner'?.12*(e.flank||1):0;
   e.vx=(tx-ty*weave)*sp;e.vy=(ty+tx*weave)*sp;
@@ -14070,6 +16917,33 @@ window.__EVOLVE_HOME_MAPS_V597__={
  read:()=>({stage:homeSelectedStageV522,...homeMapDestinationV597(),paints:homeMapPaintsV597,ready:$('posterHero').dataset.ready==='true',physical_Galaxy_S23_plus_tested:false}),
  list:()=>Object.values(homeMapArtV597.maps).map(art=>({id:art.id,ko:art.ko,en:art.en,path:art.path,width:art.width,height:art.height,sha256:art.sha256}))
 };
+// Stage picker: expose only read-only preview and the existing campaign selection.
+// This executes inside the game engine's closure; it does not expose or rewrite saves.
+(() => {
+  'use strict';
+  const bridge=Object.freeze({
+    preview(requested){
+      const unlocked=Math.max(1,Math.min(99,Math.trunc(Number(homeUnlockedStageV522())||1)));
+      const ceiling=Math.min(99,unlocked+1);
+      const stage=Math.max(1,Math.min(ceiling,Math.trunc(Number(requested)||1)));
+      const requestedMap=campaignMapForStageV567(stage)||'infected';
+      const art=homeMapArtV597.maps[requestedMap]||homeMapArtV597.maps.infected;
+      if(!art)return null;
+      const definition=CAMPAIGN_MAPS_V567.find(map=>map.id===requestedMap);
+      return {stage,ceiling,locked:stage>unlocked,
+        cleared:Array.isArray(meta.claimedStages)&&meta.claimedStages.includes(stage),
+        mapId:art.id,title:homeTextV522(art.en,definition?.label||art.ko),src:art.path};
+    },
+    select(requested){
+      const stage=Number(requested),unlocked=homeUnlockedStageV522();
+      if(!Number.isInteger(stage)||stage<1||stage>99||stage>unlocked)return false;
+      return selectHomeStageV522(stage);
+    }
+  });
+  window.__EVOLVE_STAGE_PICKER_API_V710__=bridge;
+  try{window.dispatchEvent(new Event('evolve-stage-picker-ready-v710'));}catch(_){}
+})();
+
 paintHomeMapV597();
 const homeStartupBaseV597=window.__EVOLVE_STARTUP_V595__.ready;
 window.__EVOLVE_STARTUP_V595__.ready=Promise.all([homeStartupBaseV597,homeMapReadyV597]).then(()=>true);
@@ -14116,7 +16990,7 @@ const ORGAN_SKILL_MODEL_V598=(()=>{
 if(typeof module!=='undefined'&&module.exports)module.exports=ORGAN_SKILL_MODEL_V598;
 
 // WEB-31: equipped ARM is always available; three learned organs grow within this run.
-const organNamesV598={arm:['팔','ARM'],shell:['외피','SHELL'],tail:['꼬리','TAIL'],mouth:['입','MOUTH']};
+const organNamesV598={arm:['메인팔','MAIN ARM'],shell:['외피','SHELL'],tail:['꼬리','TAIL'],mouth:['입','MOUTH']};
 const organSlotsV598={shell:'skin',tail:'tail',mouth:'head'};
 const organDefaultsV598={shell:'spike',tail:'whip',mouth:'spit'};
 const organStatKeysV598=['spikeDamage','spikeCount','spikePierce','spikeHaste','spikeRange','whipDamage','whipHaste','whipRange','whipArc','whipPush','spitDamage','spitCount','spitPierce','spitHaste','spitRange'];
@@ -14131,7 +17005,7 @@ function organVariantV598(organ){
  const slot=organSlotsV598[organ],item=partsItemV523(partsStateV523.worn[slot]),variant=item?.skillVariantsV598?.[organ];
  return ORGAN_SKILL_MODEL_V598.profiles[variant]?.organ===organ?variant:organDefaultsV598[organ];
 }
-function organSpecV598(organ){return ORGAN_SKILL_MODEL_V598.spec(organ,state[organ]||0,organRunV598.stats,organVariantV598(organ));}
+function organSpecV598(organ){const spec=ORGAN_SKILL_MODEL_V598.spec(organ,state[organ]||0,organRunV598.stats,organVariantV598(organ)),core=CORE_BASE_RUNTIME_V677.current();if(!spec.enabled||(core.attackSpeed===100&&core.range===100))return spec;const adjusted={...spec};if(typeof adjusted.range==='number')adjusted.range*=core.range/100;if(typeof adjusted.radius==='number')adjusted.radius*=core.range/100;if(typeof adjusted.cooldown==='number')adjusted.cooldown=Math.max(organ==='tail'?.22:.14,adjusted.cooldown/(core.attackSpeed/100));return adjusted;}
 function organBodyPointV598(kind){
  const local=kind==='mouth'?{x:13,y:20}:kind==='tail'?{x:-7,y:-12}:{x:-2,y:-3},scale=playerArtV586.displaySize/96;
  const pose=playerFacingV587(playerBodyAngleV590(),playerMotionV586.facing),c=Math.cos(pose.rotation),s=Math.sin(pose.rotation);
@@ -14253,7 +17127,7 @@ upgradeApplyV593=function(c,tier){
   organRunV598.cooldowns[c.organ]=Math.min(organRunV598.cooldowns[c.organ]||0,.15);
  }
  if(c.organStat){organRunV598.stats[c.organStat]+=upgradeValueV593(c,tier);upgradeRunV593.selected++;upgradeRunV593.taken[c.id]=(upgradeRunV593.taken[c.id]||0)+1;upgradeRunV593.highest[c.group]=Math.max(upgradeRunV593.highest[c.group]||0,tier);}
- else{organApplyBaseV598(c,tier);if(c.learn){const prefix=c.organ==='shell'?'spike':c.organ==='tail'?'whip':'spit';organRunV598.stats[prefix+'Damage']+=.1*(UPGRADE_RARITIES_V593[tier].mult-1);}}
+ else{organApplyBaseV598(c,tier);if(c.learn){const prefix=c.organ==='shell'?'spike':c.organ==='tail'?'whip':'spit';organRunV598.stats[prefix+'Damage']+=.1*(upgradeValueV593({base:1,organ:c.organ,group:c.group},tier)-1);}}
  if(organRunV598.opening){organRunV598.opening=false;organRunV598.openingChosen=true;}
 };
 upgradePoolV593=function(){
@@ -14303,9 +17177,9 @@ function organCardIconV598(c,tier){
 const organDockBaseV598=updateRenderedDock;
 updateRenderedDock=function(){
  for(const el of document.querySelectorAll('#parts .part')){
-  const organ=el.dataset.kind,level=state[organ]||0,icon=el.querySelector('.partIcon'),name=el.querySelector('.partName');
+  const organ=el.dataset.kind,level=organ==='arm'?(window.__EVOLVE_VISIBLE_MAIN_ARM_LEVEL_V656__?.()??(state.arm||0)):(state[organ]||0),icon=el.querySelector('.partIcon'),name=el.querySelector('.partName');
   if(organ==='arm'){
-   const mode=armItemModeV589(),key=mode==='bare'?partKey('arm',level):'arm_items/'+mode;if(icon.dataset.asset!==key){icon.dataset.asset=key;icon.innerHTML='<img alt="" src="'+ASSET_SRC[key]+'">';}
+   const item=partsItemV523(partsStateV523.worn.arm),key=item?'v656-single:'+item.id:partKey('arm',state.arm||0),src=item?partsArtV523(item):ASSET_SRC[key];if(src&&icon.dataset.asset!==key){icon.dataset.asset=key;icon.innerHTML='<img alt="" src="'+src+'">';}
   }else if(icon.dataset.asset!==organ){icon.dataset.asset=organ;icon.replaceChildren();const c=document.createElement('canvas');skinPaintCanvasV594(c,organCardArtV598({organ},0));icon.appendChild(c);}
   icon.style.opacity=level>0?'1':'.32';name.textContent=upgradeTextV593(...organNamesV598[organ]);el.setAttribute('aria-label',name.textContent+' Lv.'+level);
  }
@@ -14526,7 +17400,7 @@ function mutantDrawV599(shadowOnly=false){
   for(const f of m.feet){ctx.globalAlpha=.2*(1-f.lift/4);ctx.beginPath();ctx.ellipse(f.ground.x,f.ground.y+1,3.1,1.2,0,0,TAU);ctx.fill();}ctx.restore();return;
  }
  drawPlayerGroundV165(46*playerWorldScaleV603(),playerBodyAngleV590());drawEvoDominanceAura(46*playerWorldScaleV603());
- const blink=(player.hurtBlink||0)>0&&Math.floor((.5-player.hurtBlink)/.0625)%2===0?.38:1;ctx.save();ctx.globalAlpha*=blink;mutantDrawTailV599(ctx,pose,motion);
+ const blink=hitBlinkAlpha(player.hurtBlink||0);ctx.save();ctx.globalAlpha*=blink;mutantDrawTailV599(ctx,pose,motion);
  mutantWithSourceTransformV599(ctx,pose,()=>{
   mutantArtV599.legs.forEach((leg,i)=>{if(leg.far)mutantDrawLegV599(ctx,leg,i,pose,motion);});
   ctx.save();ctx.translate(mutantArtV599.anchor[0]+motion.dx,mutantArtV599.anchor[1]+motion.dy);ctx.rotate(motion.angle);ctx.translate(-mutantArtV599.anchor[0],-mutantArtV599.anchor[1]);mutantDrawPartV599(ctx,armItemModeV589()==='bare'?m.parts.body:m.parts.armedBody);ctx.restore();
@@ -14661,8 +17535,11 @@ installHomeHubPagesV601();installHomeHubArtworkV601();homeHubInstalledV601=true;
 window.__EVOLVE_STARTUP_V595__.ready.then(()=>refreshHomeHubV601());
 
 // Red bio-core visual replacement. Gameplay, saves and equipment ownership stay in the existing engine.
-const bioArtV625={"version":625,"original":{"path":"assets/07c980cb3b4476f241deb1a40bc07a1cd6be070d5cc0d3ba0c529244c26bc42d.png","sha256":"07c980cb3b4476f241deb1a40bc07a1cd6be070d5cc0d3ba0c529244c26bc42d","bytes":3085171,"kind":"image"},"matte":{"path":"assets/4111666b74cde3bf554613391396b3597874a548de70851b11c6836af32d5d94.png","sha256":"4111666b74cde3bf554613391396b3597874a548de70851b11c6836af32d5d94","bytes":1654292,"kind":"image"},"tail":{"path":"assets/2a8e2c333ac6de8b1dcd7d9832e17c1f98198b6aa63c49476952476119ce6c33.png","sha256":"2a8e2c333ac6de8b1dcd7d9832e17c1f98198b6aa63c49476952476119ce6c33","bytes":1941443,"kind":"image"},"gun":{"path":"assets/fc800c2c53eaabb0df05f5bdfb6133f4969e4ab1c09aecc90f51c92c0fe3cb88.png","sha256":"fc800c2c53eaabb0df05f5bdfb6133f4969e4ab1c09aecc90f51c92c0fe3cb88","bytes":1624249,"kind":"image"},"walkAtlas":{"path":"assets/8caa7ca15beac139a6420f3151d6e6269481806e6443265b794bda86721c7b1b.png","sha256":"8caa7ca15beac139a6420f3151d6e6269481806e6443265b794bda86721c7b1b","bytes":2435476,"kind":"image"},"idleAtlas":{"path":"assets/6addc8ec79e94d9e535601f8e82cb0d4aff93789e32ccedd1f5a827c9819ebd8.png","sha256":"6addc8ec79e94d9e535601f8e82cb0d4aff93789e32ccedd1f5a827c9819ebd8","bytes":2394034,"kind":"image"},"width":1448,"height":1086,"anchor":[724,500],"shell":[724,480],"tailRoot":[300,490],"wrists":[[810,465],[1110,395]],"nativeFacing":0.36,"frames":36,"cellWidth":256,"cellHeight":192,"columns":6,"cycleSeconds":1.44,"gaitDistance":40,"referenceLegs":4};
+const bioArtV625={"version":625,"original":{"path":"assets/1d5ffd7cb612de347b6311edd1c4c2d984fae7a9c534fdb9f3f254c876f885d5.png","sha256":"1d5ffd7cb612de347b6311edd1c4c2d984fae7a9c534fdb9f3f254c876f885d5","bytes":491221,"kind":"image"},"matte":{"path":"assets/4111666b74cde3bf554613391396b3597874a548de70851b11c6836af32d5d94.png","sha256":"4111666b74cde3bf554613391396b3597874a548de70851b11c6836af32d5d94","bytes":1654292,"kind":"image"},"tail":{"path":"assets/2a8e2c333ac6de8b1dcd7d9832e17c1f98198b6aa63c49476952476119ce6c33.png","sha256":"2a8e2c333ac6de8b1dcd7d9832e17c1f98198b6aa63c49476952476119ce6c33","bytes":1941443,"kind":"image"},"gun":{"path":"assets/fc800c2c53eaabb0df05f5bdfb6133f4969e4ab1c09aecc90f51c92c0fe3cb88.png","sha256":"fc800c2c53eaabb0df05f5bdfb6133f4969e4ab1c09aecc90f51c92c0fe3cb88","bytes":1624249,"kind":"image"},"walkAtlas":{"path":"assets/46e67d0c5ccf0f366c3cc3a4effc1b4320129c8cf5a04fc2f9e966cd021c3a82.png","sha256":"46e67d0c5ccf0f366c3cc3a4effc1b4320129c8cf5a04fc2f9e966cd021c3a82","bytes":1827354,"kind":"image"},"idleAtlas":{"path":"assets/d8b363dd3870cc18b14ca30dfcc48314adc09834143f7c41f21ff3f56c311287.png","sha256":"d8b363dd3870cc18b14ca30dfcc48314adc09834143f7c41f21ff3f56c311287","bytes":1811943,"kind":"image"},"width":1448,"height":1086,"anchor":[724,500],"shell":[724,480],"tailRoot":[442,378],"wrists":[[810,535],[1080,400]],"nativeFacing":0.36,"frames":36,"cellWidth":256,"cellHeight":192,"columns":6,"cycleSeconds":1.44,"gaitDistance":40,"referenceLegs":4};
 const bioV625={ready:false,images:{},surface:null,previews:{},renders:0,tailVisible:false,mode:'bare'};
+// World-only body scale: the collision radius, upgrades and preview are untouched.
+const bioVisualScaleV693=.90;
+function bioWorldVisualScaleV693(){return playerWorldScaleV603()*bioVisualScaleV693;}
 // Enlarge only the visible weapons on this character; combat ranges and saves are unchanged.
 const bioWeaponVisualScaleV625=1.5,bioWeaponPreviewAngleV625=-.08;
 const bioLegacyArmSpriteV625=armItemSpriteV589;
@@ -14682,13 +17559,38 @@ function bioImageV625(path){
 // Keep the approved artwork upright; vertical movement retains the last left/right facing.
 // Only the BIO CORE visual pose is changed: movement, attack aim and saves stay intact.
 function bioHorizontalPoseV630(){const pose=mutantPoseV599();return {...pose,rotation:0,localRotation:0};}
-function bioHorizontalMotionV630(){const motion=mutantBodyMotionV599();return {...motion,angle:0};}
+/* V687: visual-only heartbeat. The original RGBA image is never rewritten. */
+const evolveHeartbeatV687=(()=>{
+ const period=1.44,amplitude=.045;
+ function beat(clock){
+  const t=Number.isFinite(clock)?clock:0,phase=((t%period)+period)%period/period;
+  const pulse=(center,width)=>{
+   const d=Math.abs(phase-center),near=Math.min(d,1-d);
+   return Math.exp(-Math.pow(near/width,2));
+  };
+  return Math.min(1,pulse(.12,.075)+.55*pulse(.29,.065));
+ }
+ function scale(clock){return 1+amplitude*beat(clock);}
+ function point(p,pivot,factor){return [pivot[0]+(p[0]-pivot[0])*factor,pivot[1]+(p[1]-pivot[1])*factor];}
+ function apply(g,pivot,factor){g.translate(pivot[0],pivot[1]);g.scale(factor,factor);g.translate(-pivot[0],-pivot[1]);}
+ return {period,beat,scale,point,apply};
+})();
+
+function bioHorizontalMotionV630(){
+ const motion=mutantBodyMotionV599(),m=mutantV599;
+ // Rigid walking bob: translate the whole original image and attachment points.
+ // Individual legs remain exactly as supplied in the single source frame.
+ const stride=Math.max(1,(bioArtV625.gaitDistance||40)*2.5),blend=clamp(m.blend||0,0,1);
+ const lift=18*Math.abs(Math.sin((m.distance||0)/stride*Math.PI*2))*blend;
+ return {...motion,dy:motion.dy-lift,angle:0,heartScale:evolveHeartbeatV687.scale(m.clock||0)};
+}
 function bioBodyPointV625(p,motion=bioHorizontalMotionV630()){
- const a=bioArtV625.anchor,x=p[0]-a[0],y=p[1]-a[1],c=Math.cos(motion.angle),s=Math.sin(motion.angle);
+ const a=bioArtV625.anchor,k=Number.isFinite(motion.heartScale)?motion.heartScale:1;
+ const q=evolveHeartbeatV687.point(p,bioArtV625.shell,k),x=q[0]-a[0],y=q[1]-a[1],c=Math.cos(motion.angle),s=Math.sin(motion.angle);
  return [a[0]+motion.dx+x*c-y*s,a[1]+motion.dy+x*s+y*c];
 }
 function bioWorldPointV625(p,pose=bioHorizontalPoseV630(),motion=bioHorizontalMotionV630()){
- const q=bioBodyPointV625(p,motion),scale=mutantBaseScaleV599*playerWorldScaleV603();
+ const q=bioBodyPointV625(p,motion),scale=mutantBaseScaleV599*bioWorldVisualScaleV693();
  const x=(q[0]-bioArtV625.anchor[0])*scale*pose.facing,y=(q[1]-bioArtV625.anchor[1])*scale,c=Math.cos(pose.rotation),s=Math.sin(pose.rotation);
  return {x:player.x+x*c-y*s,y:player.y+x*s+y*c};
 }
@@ -14699,10 +17601,9 @@ function bioFrameV625(g,image,frame){
 // Enlarge the existing atlas's four leg motions in memory. No asset bytes are
 // changed and preparation is spread across short tasks after movement starts.
 const bioGaitLegsV630=[
- {k:[111.5,350],f:[105.5,444.5],kr:[40,45],fr:[38,36],phase:0},
- {k:[281,387],f:[289.5,412.5],kr:[23,24],fr:[21,20],phase:.5},
- {k:[510,382],f:[522,481],kr:[44,45],fr:[42,35],phase:.5},
- {k:[600,345],f:[607.5,414.5],kr:[30,34],fr:[30,28],phase:0}
+ {k:[125,357],f:[137,445],kr:[38,43],fr:[35,31],phase:0},
+ {k:[474,410],f:[493,502],kr:[42,42],fr:[39,31],phase:.5},
+ {k:[592,351],f:[599,420],kr:[27,31],fr:[27,23],phase:0}
 ];
 function bioGaitEaseV630(t){return t*t*(3-2*t);}
 function bioGaitInfluenceV630(x,y,c,r){
@@ -14778,17 +17679,62 @@ function bioPrepareGaitV630(){
   setTimeout(next,0);
  }catch(error){bioV625.gaitError=String(error&&error.message||error);}
 }
+/* The approved 2.5D core's existing pixels are used for all walking frames. */
+const evolveGaitV686 = (() => {
+ let current=null;
+ const shapes=[
+  {points:[[9,419],[37,397],[75,400],[94,414],[104,441],[91,468],[65,484],[43,518],[20,520],[5,506],[4,460]],root:[52,410],phase:0},
+  {points:[[352,445],[360,423],[392,413],[426,425],[447,449],[468,478],[472,515],[454,550],[437,569],[409,560],[382,535],[369,503],[357,478]],root:[397,425],phase:.5},
+  {points:[[515,414],[531,393],[557,389],[582,399],[601,421],[604,451],[591,476],[560,470],[535,456]],root:[558,399],phase:0}
+ ];
+ function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+ function path(g,pts,w,h){const sx=w/611,sy=h/579;g.beginPath();g.moveTo(pts[0][0]*sx,pts[0][1]*sy);for(let i=1;i<pts.length;i++)g.lineTo(pts[i][0]*sx,pts[i][1]*sy);g.closePath();}
+ function prepare(image){
+  if((image.naturalWidth||image.width)!==611||(image.naturalHeight||image.height)!==579)return null;
+  if(current&&current.image===image)return current;
+  const w=244,h=Math.round(579*w/611),base=canvas(w,h),bg=base.getContext('2d');bg.drawImage(image,0,0,w,h);
+  // The codex portraits share the pose but their toes sit slightly inward from the original sprite.
+  const offsets=image._evolveCoreBodyV750?[[10,-4],[-4,-3],[-12,-4]]:null;
+  const limbs=shapes.map((original,index)=>{
+   const shift=offsets?.[index];
+   const shape=shift?{phase:original.phase,points:original.points.map(([x,y])=>[x+shift[0],y+shift[1]]),
+    root:[original.root[0]+shift[0],original.root[1]+shift[1]]}:original;
+   const layer=canvas(w,h),g=layer.getContext('2d');g.save();path(g,shape.points,w,h);g.clip();g.drawImage(image,0,0,w,h);g.restore();
+   bg.save();bg.globalCompositeOperation='destination-out';path(bg,shape.points,w,h);bg.fill();bg.restore();
+   // A small fixed patch at each upper joint covers the pivot as its foot swings.
+   const bridge=canvas(w,h),j=bridge.getContext('2d');j.save();j.beginPath();j.ellipse(shape.root[0]*w/611,shape.root[1]*h/579,21*w/611,13*h/579,0,0,Math.PI*2);j.clip();j.drawImage(image,0,0,w,h);j.restore();
+   return {layer,bridge,root:[shape.root[0]*w/611,shape.root[1]*h/579],phase:shape.phase};
+  });
+  const pad=14,frame=canvas(w+pad*2,h+pad*2);frame._gaitPaddingV693={pad,w,h};
+  current={image,base,limbs,frame,pad};return current;
+ }
+ function frame(image,blend,distance){
+  if(!image||blend<=.025)return image;
+  const data=prepare(image);if(!data)return image;
+  const b=Math.min(1,Math.max(0,blend)),g=data.frame.getContext('2d');g.clearRect(0,0,data.frame.width,data.frame.height);g.save();g.translate(data.pad,data.pad);g.drawImage(data.base,0,0);
+  const cycle=(distance||0)/84,ease=x=>x*x*(3-2*x);
+  for(const leg of data.limbs){
+   const p=((cycle+leg.phase)%1+1)%1,stance=.60;
+   const q=p<stance?p/stance:(p-stance)/(1-stance);
+   const dx=9.4*(p<stance?1-2*ease(q):-1+2*ease(q))*b,dy=p<stance?0:-7*Math.sin(Math.PI*q)*b;
+   g.save();g.translate(leg.root[0],leg.root[1]);g.rotate(dx*.008);g.translate(-leg.root[0],-leg.root[1]);g.drawImage(leg.layer,dx,dy);g.restore();g.drawImage(leg.bridge,0,0);
+  }
+  g.restore();return data.frame;
+ }
+ return {frame};
+})();
+
+
+// The source RGBA stays untouched; animation only changes temporary render layers.
 function bioAtlasPoseV625(g,m){
- // A longer stride cycle makes the existing four-leg sequence easy to read
- // without speeding up the animation or changing the player's actual movement.
- const a=bioArtV625,gaitDistance=a.gaitDistance*2.5;
- const idle=Math.floor((m.clock%a.cycleSeconds)/a.cycleSeconds*a.frames),walk=Math.floor((m.distance%gaitDistance)/gaitDistance*a.frames),blend=clamp(m.blend||0,0,1);
- if(blend>.05&&!bioV625.gaitStarted)bioPrepareGaitV630();
- const walkImage=bioV625.gaitCanvas||bioV625.images.walkAtlas,walkFrame=bioV625.gaitCanvas?Math.floor(walk*bioV625.gaitFrames/a.frames):walk;
- if(blend<.01){bioFrameV625(g,bioV625.images.idleAtlas,idle);return;}
- if(blend>.99){bioFrameV625(g,walkImage,walkFrame);return;}
- g.save();g.globalAlpha*=1-blend;bioFrameV625(g,bioV625.images.idleAtlas,idle);g.restore();
- g.save();g.globalAlpha*=blend;bioFrameV625(g,walkImage,walkFrame);g.restore();
+ const a=bioArtV625,image=bioV625.coreVisual?.body||bioV625.images.original;if(!image)return;
+ const fit=Math.min(a.width/image.width,a.height/image.height),w=image.width*fit,h=image.height*fit;
+ let draw=image;
+ try{draw=evolveGaitV686.frame(image,clamp((m&&m.blend)||0,0,1),(m&&m.distance)||0)||image;}
+ catch(error){bioV625.gaitError=String(error&&error.message||error);draw=image;}
+ const pad=draw._gaitPaddingV693;
+ if(pad){const px=w*pad.pad/pad.w,py=h*pad.pad/pad.h;g.drawImage(draw,(a.width-w)/2-px,(a.height-h)/2-py,w+2*px,h+2*py);}
+ else g.drawImage(draw,(a.width-w)/2,(a.height-h)/2,w,h);
 }
 // Two soft beats enlarge only the core area using the existing atlas pixels.
 // A feathered mask keeps the feet and the core's outer edge from jumping.
@@ -14797,35 +17743,50 @@ function bioHeartBeatV630(clock){
  const beat=(center,width)=>{const d=Math.abs(phase-center),near=Math.min(d,1-d);return Math.exp(-Math.pow(near/width,2));};
  return Math.min(1,beat(.12,.075)+.55*beat(.29,.065));
 }
+// Masks correspond to the three visible legs in the original 611 x 579 art.
+// Pixels within these areas remain untouched by the heartbeat overlay.
+const bioHeartLegMasksV693=[
+ [[-25,348],[34,330],[86,338],[123,370],[130,435],[103,474],[73,492],[52,535],[-25,535]],
+ [[330,395],[367,379],[420,388],[458,410],[488,460],[490,527],[457,579],[395,579],[363,545],[347,497]],
+ [[487,354],[514,332],[558,334],[600,362],[636,398],[636,504],[575,503],[535,480],[511,455],[491,427]]
+];
 function bioHeartLayerV630(){
  if(bioV625.heartLayer)return bioV625.heartLayer;
- const a=bioArtV625,w=a.cellWidth,h=a.cellHeight,canvas=document.createElement('canvas'),mask=document.createElement('canvas');
+ const a=bioArtV625,w=384,h=288,canvas=document.createElement('canvas'),mask=document.createElement('canvas');
  canvas.width=mask.width=w;canvas.height=mask.height=h;
  const g=canvas.getContext('2d'),mg=mask.getContext('2d'),x=a.shell[0]*w/a.width,y=a.shell[1]*h/a.height,r=w*.36;
  mg.translate(x,y);mg.scale(1,.78);
  const fade=mg.createRadialGradient(0,0,r*.12,0,0,r);
  fade.addColorStop(0,'rgba(255,255,255,1)');fade.addColorStop(.7,'rgba(255,255,255,.98)');fade.addColorStop(1,'rgba(255,255,255,0)');
  mg.fillStyle=fade;mg.fillRect(-r,-r,r*2,r*2);
+ // Remove the leg regions from the body mask rather than enlarging the whole character.
+ mg.setTransform(1,0,0,1,0,0);mg.globalCompositeOperation='destination-out';mg.fillStyle='#fff';
+ const iw=611,ih=579,fit=Math.min(a.width/iw,a.height/ih),ox=(a.width-iw*fit)/2,oy=(a.height-ih*fit)/2;
+ // Cover a small margin around each source leg as well: a swinging foot can
+ // extend beyond its resting outline while the core continues to pulse.
+ mg.lineWidth=2*20*fit*w/a.width;mg.lineJoin='round';mg.lineCap='round';
+ for(const points of bioHeartLegMasksV693){mg.beginPath();for(let i=0;i<points.length;i++){const px=(ox+points[i][0]*fit)*w/a.width,py=(oy+points[i][1]*fit)*h/a.height;i?mg.lineTo(px,py):mg.moveTo(px,py);}mg.closePath();mg.fill();mg.stroke();}
+ mg.globalCompositeOperation='source-over';
  return bioV625.heartLayer={canvas,mask,g,w,h};
 }
 function bioDrawHeartV630(g,m){
  const pulse=bioHeartBeatV630(m.clock||0);if(pulse<.01||bioV625.heartError)return;
  try{
-  const a=bioArtV625,layer=bioHeartLayerV630(),p=layer.g,zoom=1+.085*pulse;
+  const a=bioArtV625,layer=bioHeartLayerV630(),p=layer.g,zoom=evolveHeartbeatV687.scale(m.clock||0);
   p.setTransform(1,0,0,1,0,0);p.globalCompositeOperation='source-over';p.clearRect(0,0,layer.w,layer.h);
   p.setTransform(layer.w/a.width*zoom,0,0,layer.h/a.height*zoom,
    layer.w/a.width*a.shell[0]*(1-zoom),layer.h/a.height*a.shell[1]*(1-zoom));
   bioAtlasPoseV625(p,m);
   p.setTransform(1,0,0,1,0,0);p.globalCompositeOperation='destination-in';p.drawImage(layer.mask,0,0);p.globalCompositeOperation='source-over';
   g.drawImage(layer.canvas,0,0,a.width,a.height);
-  g.save();g.globalCompositeOperation='screen';g.globalAlpha*=.06*pulse;g.drawImage(layer.canvas,0,0,a.width,a.height);g.restore();
  }catch(error){bioV625.heartError=String(error&&error.message||error);}
 }
 function bioTailV625(g,pose,motion){
  const level=Math.max(0,Number(state.tail)||0),whip=organRunV598.whips[organRunV598.whips.length-1];
  bioV625.tailVisible=!!(level||whip);if(!bioV625.tailVisible)return;
  const root=bioWorldPointV625(bioArtV625.tailRoot,pose,motion),radius=organSpecV598('tail').radius||30;
- const scale=.014*playerWorldScaleV603()*Math.min(2,Math.max(1,radius/30));
+ // Double the drawn tail from the current online version, retaining its attachment point and attack rules.
+ const scale=.028*playerWorldScaleV603()*Math.min(2,Math.max(1,radius/30));
  g.save();g.translate(root.x,root.y);
  if(whip){
   const p=clamp((whip.age-.055)/.285,0,1),angle=whip.aim-whip.s.arc/2+p*whip.s.arc;
@@ -14837,12 +17798,48 @@ function bioTailV625(g,pose,motion){
  }
  g.scale(scale,scale);g.drawImage(bioV625.images.tail,-1430,-650);g.restore();
 }
+// V690's original visual-only weapon states, kept independently per arm.
+// They never call the legacy hit or damage loops.
+const weaponMotionV690=[0,1].map(()=>({hold:0,kick:0,aim:0,swing:null}));
+function weaponMotionResetV690(){
+ for(const m of weaponMotionV690)Object.assign(m,{hold:0,kick:0,aim:0,swing:null});
+}
+function weaponMotionStepV690(dt){
+ for(const m of weaponMotionV690){
+  m.hold=Math.max(0,m.hold-dt);m.kick=Math.max(0,m.kick-dt);
+  if(m.swing){m.swing.age+=dt*upgradeBladeRateV593();if(m.swing.age>=m.swing.life)m.swing=null;}
+ }
+}
+function weaponMotionEventV690(e){
+ if(!e||(e.slot!=='main'&&e.slot!=='mini'))return;
+ const side=e.slot==='mini'?1:0,m=weaponMotionV690[side];
+ if(e.kind==='mainSlash'||e.kind==='miniSlash'){
+  if(Number.isFinite(e.angle))m.swing={kind:'blades',age:0,life:.44,a:e.angle,side};
+  return;
+ }
+ let angle;
+ if(e.kind==='gunMuzzle'||e.kind==='miniGunMuzzle')angle=e.angle;
+ else if(e.kind==='arc'&&e.hop===1&&e.from&&e.to)angle=Math.atan2(e.to.y-e.from.y,e.to.x-e.from.x);
+ else return;
+ if(!Number.isFinite(angle))return;
+ m.aim=angle;m.hold=2;m.kick=.18;
+}
+function weaponBladeAngleV690(side,a){
+ const attack=weaponMotionV690[side].swing;
+ if(!attack)return armItemAngleV589(side,a);
+ const angle=armSlashAngleV589(attack);if(attack.age<=.30)return angle;
+ const rest=armBladeRestAngleV602(side),t=clamp((attack.age-.30)/.10,0,1),ease=t*t*(3-2*t);
+ return angle+Math.atan2(Math.sin(rest-angle),Math.cos(rest-angle))*ease;
+}
+if(new URLSearchParams(location.search).get('evolveQA')==='1')
+ window.__EVOLVE_WEAPON_MOTION_V690__={read:()=>weaponMotionV690.map(m=>({...m,swing:m.swing?{...m.swing}:null}))};
 function bioArmV625(side,alpha){
- const p=armItemWorldPointV589(side),aim=armItemAngleV589(side,playerBodyAngleV590());
- // When firing, retain the exact target angle; only the relaxed pose is raised.
+ const p=armItemWorldPointV589(side),aim=armItemAngleV589(side,playerBodyAngleV590()),visual=weaponMotionV690[side];
+ // Keep the approved rest pose, with each firing arm aiming independently.
  const facing=playerMotionV586.facing||1,restDirection=facing<0?Math.PI:0;
- const angle=playerFacingStateV590.read().holdRemaining>1e-8?aim:restDirection-.08*facing;
- if(armItemsV589.side===side){const recoil=Math.max(0,player.armKick||0)*9;p.x-=Math.cos(angle)*recoil;p.y-=Math.sin(angle)*recoil;}
+ const angle=visual.hold>0?visual.aim:playerFacingStateV590.read().holdRemaining>1e-8?aim:restDirection-.08*facing;
+ const kick=visual.hold>0?visual.kick:(armItemsV589.side===side?Math.max(0,player.armKick||0):0);
+ const recoil=kick*9;p.x-=Math.cos(angle)*recoil;p.y-=Math.sin(angle)*recoil;
  armItemSpriteV589(ctx,'cannon',side,p,angle,playerWorldScaleV603(),alpha,playerMotionV586.facing);
 }
 function bioDrawV625(shadowOnly=false){
@@ -14854,13 +17851,13 @@ function bioDrawV625(shadowOnly=false){
  const pose=bioHorizontalPoseV630(),motion=bioHorizontalMotionV630(),m=mutantV599;playerMotionV586.facing=pose.facing;
  if(shadowOnly){ambientDrawShadowV627(pose,m);return;}
  drawPlayerGroundV165(46*playerWorldScaleV603(),playerBodyAngleV590());drawEvoDominanceAura(46*playerWorldScaleV603());
- const blink=(player.hurtBlink||0)>0&&Math.floor((.5-player.hurtBlink)/.0625)%2===0?.38:1,mode=armItemModeV589();bioV625.mode=mode;
+ const blink=hitBlinkAlpha(player.hurtBlink||0),mode=armItemModeV589();bioV625.mode=mode;
  // Only the visible character and worn parts get the map light; attack VFX,
  // UI, source assets and the parts preview keep their existing appearance.
  ctx.save();ctx.filter=ambientProfileV627().filter;ctx.globalAlpha*=blink;bioTailV625(ctx,pose,motion);
  const layers=window.EVOLVE_DUAL_ARM_MODEL_V631.layers(pose.facing,partsStateV523),dual=window.__EVOLVE_DUAL_ARM_DRAW_V631__;
  if(armItemsV589.ready&&layers.behind)dual.side(layers.behind.side,1);
- const scale=mutantBaseScaleV599*playerWorldScaleV603(),a=bioArtV625.anchor;
+ const scale=mutantBaseScaleV599*bioWorldVisualScaleV693(),a=bioArtV625.anchor;
  ctx.save();ctx.translate(player.x,player.y);ctx.rotate(pose.rotation);ctx.scale(pose.facing*scale,scale);
  ctx.translate(motion.dx,motion.dy);ctx.rotate(motion.angle);ctx.translate(-a[0],-a[1]);bioAtlasPoseV625(ctx,m);bioDrawHeartV630(ctx,m);ctx.restore();
  if(armItemsV589.ready&&layers.front)dual.side(layers.front.side,1);
@@ -14870,11 +17867,11 @@ function bioDrawV625(shadowOnly=false){
  if((player.shieldHP||0)>0){ctx.save();ctx.strokeStyle='#81ddff';ctx.globalAlpha=.66;ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(player.x,player.y,Math.max(53*playerWorldScaleV603(),player.r*2.1),0,TAU);ctx.stroke();ctx.restore();}
  drawOrganAttacksV598();bioV625.renders++;
 }
-function bioPreviewV625(mode='bare',size=1536){
+function bioPreviewV625(mode='bare',size=1536,surface=bioCoreSurfaceV750()){
  const a=bioArtV625,c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d'),unit=mutantBaseScaleV599;
  const fit=Math.min(size*.75/(a.width*unit),size*.75/(a.height*unit)),s=unit*fit,ox=(size-a.width*s)/2-size*.05,oy=(size-a.height*s)/2;
  if(mode==='cannon')armItemSpriteV589(g,mode,1,{x:ox+a.wrists[1][0]*s,y:oy+a.wrists[1][1]*s},bioWeaponPreviewAngleV625,fit);
- g.drawImage(bioV625.surface,ox,oy,a.width*s,a.height*s);
+ g.drawImage(surface,ox,oy,a.width*s,a.height*s);
  if(mode==='cannon')armItemSpriteV589(g,mode,0,{x:ox+a.wrists[0][0]*s,y:oy+a.wrists[0][1]*s},bioWeaponPreviewAngleV625,fit);
  else if(mode==='blades')for(const side of [1,0])armItemSpriteV589(g,mode,side,{x:ox+a.wrists[side][0]*s,y:oy+a.wrists[side][1]*s},bioWeaponPreviewAngleV625,fit);
  return c;
@@ -14883,10 +17880,52 @@ function bioPreviewPointV625(size){
  const a=bioArtV625,u=mutantBaseScaleV599,fit=Math.min(size*.75/(a.width*u),size*.75/(a.height*u)),s=u*fit;
  return {x:(size-a.width*s)/2-size*.05+a.shell[0]*s,y:(size-a.height*s)/2+a.shell[1]*s,radius:110*u*fit};
 }
+const pendingCoreArtV750=new Map();
+function bioCoreIdV750(){return bioV625.coreVisual?.id||CORE_DEFAULT_V750;}
+function bioCoreSurfaceV750(){return bioV625.coreVisual?.surface||bioV625.surface;}
+function prepareBioCoreV750(id){
+ if(id===CORE_DEFAULT_V750)return Promise.resolve(null);
+ if(bioV625.coreVisual?.id===id)return Promise.resolve(bioV625.coreVisual);
+ const pending=pendingCoreArtV750.get(id);
+ if(pending)return pending;
+ const loading=bioImageV625(partsItemV523(id).art).then(image=>{
+  // Fit the exact transparent portrait inside the red sprite's footprint and ground line.
+  const src=document.createElement('canvas');
+  src.width=image.naturalWidth;src.height=image.naturalHeight;
+  const pixels=src.getContext('2d',{willReadFrequently:true});
+  pixels.drawImage(image,0,0);
+  const rgba=pixels.getImageData(0,0,src.width,src.height).data;
+  let left=src.width,top=src.height,right=0,bottom=0;
+  for(let y=0;y<src.height;y++)for(let x=0;x<src.width;x++){
+   if(!rgba[(y*src.width+x)*4+3])continue;
+   left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x+1);bottom=Math.max(bottom,y+1);
+  }
+  const width=right-left,height=bottom-top;
+  if(width<=0||height<=0)throw new Error('Core portrait is empty: '+id);
+  const body=document.createElement('canvas');body.width=611;body.height=579;body._evolveCoreBodyV750=id;
+  const ctx=body.getContext('2d'),fit=Math.min(595/width,563/height),w=width*fit,h=height*fit;
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(image,left,top,width,height,(body.width-w)/2,571-h,w,h);
+  const art=bioArtV625,surface=document.createElement('canvas');surface.width=art.width;surface.height=art.height;
+  const artScale=Math.min(art.width/body.width,art.height/body.height),aw=body.width*artScale,ah=body.height*artScale;
+  surface.getContext('2d').drawImage(body,(art.width-aw)/2,(art.height-ah)/2,aw,ah);
+  const preview=bioPreviewV625('bare',768,surface),bare=preview.toDataURL('image/png');
+  preview.width=preview.height=1;
+  return {id,body,surface,bare};
+ }).finally(()=>pendingCoreArtV750.delete(id));
+ pendingCoreArtV750.set(id,loading);
+ return loading;
+}
+function activateBioCoreV750(visual){
+ if(visual===bioV625.coreVisual)return;
+ bioV625.coreVisual=visual;
+ bioRefreshV625();
+}
 function bioRefreshV625(){
  if(!bioV625.ready)return;
- const mode=armItemModeV589(),src=bioV625.previews[mode]||bioV625.previews.bare;
- ASSET_SRC['player_static/base_specimen']=bioV625.previews.bare;SPRITE_SRC.player=bioV625.previews.bare;
+ const mode=armItemModeV589(),variant=bioV625.coreVisual?.bare,bare=variant||bioV625.previews.bare;
+ const src=variant||bioV625.previews[mode]||bare;
+ ASSET_SRC['player_static/base_specimen']=bare;SPRITE_SRC.player=bare;
  const image=$('partsSpecimenImgV523');if(image&&image.src!==src){image.src=src;image.removeAttribute('data-origin-v522');delete image.dataset.origin;}
 }
 const bioLegacyDrawV625=drawPlayer;drawPlayer=bioDrawV625;
@@ -14897,22 +17936,35 @@ const bioLegacyArmPointV625=armItemWorldPointV589;
 armItemWorldPointV589=function(side){return bioV625.ready?bioWorldPointV625(bioArtV625.wrists[side]):bioLegacyArmPointV625(side);};
 const bioLegacyOrganPointV625=organBodyPointV598;
 organBodyPointV598=function(kind){return bioV625.ready?bioWorldPointV625(kind==='tail'?bioArtV625.tailRoot:bioArtV625.shell):bioLegacyOrganPointV625(kind);};
-const bioReadyV625=Promise.all([mutantReadyV599,armItemsReadyV589,...['original','matte','tail','gun','walkAtlas','idleAtlas'].map(k=>bioImageV625(bioArtV625[k].path))]).then(values=>{
- const names=['original','matte','tail','gun','walkAtlas','idleAtlas'];names.forEach((name,i)=>bioV625.images[name]=values[i+2]);
+const bioReadyV625=Promise.all([mutantReadyV599,armItemsReadyV589,...['original','tail','gun'].map(k=>bioImageV625(bioArtV625[k].path))]).then(async values=>{
+ const names=['original','tail','gun'];names.forEach((name,i)=>bioV625.images[name]=values[i+2]);
  const a=bioArtV625,c=document.createElement('canvas');c.width=a.width;c.height=a.height;const g=c.getContext('2d');
- g.drawImage(bioV625.images.original,0,0);g.globalCompositeOperation='destination-in';g.drawImage(bioV625.images.matte,0,0);g.globalCompositeOperation='source-over';bioV625.surface=c;
+ const image=bioV625.images.original,fit=Math.min(a.width/image.width,a.height/image.height),w=image.width*fit,h=image.height*fit;g.drawImage(image,(a.width-w)/2,(a.height-h)/2,w,h);bioV625.surface=c;
  const gun=armItemsArtV589.items.cannon,part={path:a.gun.path,width:1774,height:887,pivot:[300,445],tip:[1600,445],length:1300,native_angle:0};
  gun.world_scale=.015;gun.left={...gun.left,...part};gun.right={...gun.right,...part};armItemsV589.images.cannon={left:bioV625.images.gun,right:bioV625.images.gun};
  bioV625.ready=true;
  for(const mode of ['bare','cannon','blades']){const p=bioPreviewV625(mode);bioV625.previews[mode]=p.toDataURL('image/png');p.width=p.height=1;if(mode!=='bare')armItemsV589.previews[mode]=bioV625.previews[mode];}
- bioRefreshV625();refreshEvolveHomeV522();return true;
+ const savedCore=partsStateV523.coreV678.equipped;
+ if(savedCore!==CORE_DEFAULT_V750){
+  try{
+   const visual=await prepareBioCoreV750(savedCore);
+   if(partsStateV523.coreV678.equipped===savedCore)activateBioCoreV750(visual);
+  }catch(error){
+   bioV625.coreLoadError=String(error?.message||error);
+   if(partsStateV523.coreV678.equipped===savedCore){
+    partsStateV523.coreV678.equipped=CORE_DEFAULT_V750;
+    partsStateV523.worn.skin=CORE_DEFAULT_V750;
+   }
+  }
+ }
+ bioRefreshV625();refreshEvolveHomeV522();renderEvolvePartsV523(true);return true;
 }).catch(error=>{
  // Optional character art must never leave the whole game stuck at its loading screen.
  // Previous renderer, attachment points, saving and shop remain available.
  bioV625.ready=false;bioV625.loadError=String(error&&error.message||error);
  return false;
 });
-window.__EVOLVE_BIOCORE_V625__={ready:bioReadyV625,read:()=>({version:625,ready:bioV625.ready,character:'red-flesh-core',reference:bioArtV625.original.sha256,legs:4,tailVisible:bioV625.tailVisible,mode:bioV625.mode,renders:bioV625.renders,frames:bioArtV625.frames,loadError:bioV625.loadError||null,saveKeysChanged:false,physical_Galaxy_S23_plus_tested:false})};
+window.__EVOLVE_BIOCORE_V625__={ready:bioReadyV625,coreId:bioCoreIdV750,read:()=>({version:625,ready:bioV625.ready,coreId:bioCoreIdV750(),character:bioV625.coreVisual?.id||'red-flesh-core',coreLoadError:bioV625.coreLoadError||null,reference:bioArtV625.original.sha256,legs:4,tailVisible:bioV625.tailVisible,mode:bioV625.mode,renders:bioV625.renders,frames:1,animation:'three-visible-feet-and-heartbeat',visibleAnimatedFeet:3,heartbeat:'idle-and-moving',originalPixelsUnmodified:true,gaitError:bioV625.gaitError||null,loadError:bioV625.loadError||null,saveKeysChanged:false,physical_Galaxy_S23_plus_tested:false})};
 if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_BIOCORE_V625__.test={preview:bioPreviewV625,worldPoint:bioWorldPointV625,art:()=>bioArtV625,draw:bioDrawV625};
 
 
@@ -14922,10 +17974,10 @@ if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_BI
 (function(){
  'use strict';
  const slotLayout=Object.freeze([
-  {id:'arm1',saveKey:'arm',catalogSlot:'arm',side:0,ko:'팔 1',en:'ARM 1'},
+  {id:'arm1',saveKey:'arm',catalogSlot:'arm',side:0,ko:'메인팔',en:'MAIN ARM'},
   {id:'head',saveKey:'head',catalogSlot:'head',ko:'머리',en:'HEAD'},
   {id:'core',saveKey:'skin',catalogSlot:'skin',ko:'코어',en:'CORE'},
-  {id:'arm2',saveKey:'arm2',catalogSlot:'arm',side:1,ko:'팔 2',en:'ARM 2'},
+  {id:'arm2',saveKey:'arm2',catalogSlot:'arm',side:1,ko:'보조팔',en:'SUB ARM'},
   {id:'feet',saveKey:'legs',catalogSlot:'legs',ko:'발',en:'FEET'},
   {id:'tail',saveKey:'tail',catalogSlot:'tail',ko:'꼬리',en:'TAIL'}
  ].map(Object.freeze));
@@ -15004,7 +18056,7 @@ if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_BI
   b.dataset.partSlot=slot.saveKey;b.id='partsSlot_'+slot.saveKey+'_V523';
   if(!item){const empty=document.createElement('span');empty.className='partsEmptyV523';empty.textContent='+';empty.setAttribute('aria-hidden','true');b.appendChild(empty);}
   const badge=document.createElement('span');badge.className='partsSlotBadgeV523';badge.setAttribute('aria-hidden','true');badge.innerHTML=partsGlyphV524(info.icon);b.appendChild(badge);
-  const label=partsNameV523(slot);b.setAttribute('aria-label',label+' · '+(item?partsNameV523(item):text('Empty slot','빈 슬롯')));
+  const label=partsNameV523(slot.saveKey==='skin'?info:slot);b.setAttribute('aria-label',label+' · '+(item?partsNameV523(item):text('Empty slot','빈 슬롯')));
   if(armSlots.includes(slot.id)){
    b.dataset.armSlotV631=slot.id;
    const number=document.createElement('span');number.className='partsArmNumberV631';number.setAttribute('aria-hidden','true');number.textContent=label;b.appendChild(number);
@@ -15026,29 +18078,52 @@ if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_BI
    const old=b.querySelector('.partsWornV523');if(old)old.remove();
    const equipped=armSlots.filter(slot=>model.getArm(partsStateV523,slot)===item.id);
    if(equipped.length){
-    const badge=document.createElement('span');badge.className='partsWornV631';badge.textContent=equipped.map(slot=>slot==='arm1'?'1':'2').join('·');badge.setAttribute('aria-hidden','true');b.appendChild(badge);
-    b.setAttribute('aria-label',partsNameV523(item)+' · '+text('ARM','팔')+' · '+partsNameV523(PARTS_RANKS_V523[item.rank])+' · '+text('Equipped on ','장착 ') + equipped.map(slot=>slot==='arm1'?'1':'2').join(', '));
+    const badge=document.createElement('span');badge.className='partsWornV631';badge.textContent=equipped.map(slot=>slot==='arm1'?text('MAIN','메인'):text('SUB','보조')).join('·');badge.setAttribute('aria-hidden','true');b.appendChild(badge);
+    b.setAttribute('aria-label',partsNameV523(item)+' · '+text('ARM','팔')+' · '+partsNameV523(PARTS_RANKS_V523[item.rank])+' · '+text('Equipped on ','장착 ') + equipped.map(slot=>slot==='arm1'?text('MAIN','메인'):text('SUB','보조')).join(', '));
    }
   }
   const empty=$('partsInventoryEmptyV523');if(empty)empty.hidden=grid.querySelectorAll('button[data-part-id]').length>0;
  }
- function drawPreviewArm(g,id,side,a,size,fit,s,ox,oy){
+ function previewLayout(size){
+  const a=bioArtV625,unit=mutantBaseScaleV599;
+  const fit=Math.min(size*.75/(a.width*unit),size*.75/(a.height*unit)),scale=unit*fit;
+  return {art:a,fit,scale,x:(size-a.width*scale)/2-size*.05,y:(size-a.height*scale)/2};
+ }
+ function drawPreviewArm(g,id,side,pose){
   const mode=itemMode(id);if(!mode)return false;
-  const wrist=a.wrists[side],p={x:ox+wrist[0]*s,y:oy+wrist[1]*s};
-  armItemSpriteV589(g,mode,side,p,bioWeaponPreviewAngleV625,fit,1,1);return true;
+  const wrist=pose.art.wrists[side],p={x:pose.x+wrist[0]*pose.scale,y:pose.y+wrist[1]*pose.scale};
+  armItemSpriteV589(g,mode,side,p,bioWeaponPreviewAngleV625,pose.fit,1,1);return true;
+ }
+ function drawPreviewBody(g,pose){
+  g.drawImage(bioCoreSurfaceV750(),pose.x,pose.y,pose.art.width*pose.scale,pose.art.height*pose.scale);
+ }
+ function previewLayers(size){
+  if(!bioV625.ready||!bioV625.surface||!armItemsV589.ready)return null;
+  const pose=previewLayout(size);
+  const point=([x,y])=>[pose.x+x*pose.scale,pose.y+y*pose.scale];
+  return {
+   drawBody:g=>drawPreviewBody(g,pose),
+   drawArm:(g,id,side)=>drawPreviewArm(g,id,side,pose),
+   drawHeartMask:g=>{
+    const mask=bioHeartLayerV630().mask;
+    g.drawImage(mask,pose.x,pose.y,pose.art.width*pose.scale,pose.art.height*pose.scale);
+   },
+   heartCenter:point(pose.art.shell),
+   point,
+   wrist:side=>point(pose.art.wrists[side])
+  };
  }
  function updatePreview(){
   if(!bioV625.ready||!bioV625.surface)return;
-  const first=model.getArm(partsStateV523,'arm1'),second=model.getArm(partsStateV523,'arm2'),key=JSON.stringify([first,second,window.__EVOLVE_DUAL_ARM_ART_V631__?.generation||0]);
+  const first=model.getArm(partsStateV523,'arm1'),second=model.getArm(partsStateV523,'arm2'),key=JSON.stringify([first,second,bioCoreIdV750(),window.__EVOLVE_DUAL_ARM_ART_V631__?.generation||0]);
   if(preview.key!==key){
-   if(!first&&!second){preview.src=bioV625.previews.bare;}
+   if(!first&&!second){preview.src=bioV625.coreVisual?.bare||bioV625.previews.bare;}
    else{
-    const a=bioArtV625,size=1536,c=document.createElement('canvas');c.width=c.height=size;
-    const g=c.getContext('2d'),unit=mutantBaseScaleV599,fit=Math.min(size*.75/(a.width*unit),size*.75/(a.height*unit));
-    const s=unit*fit,ox=(size-a.width*s)/2-size*.05,oy=(size-a.height*s)/2;
-    if(second)drawPreviewArm(g,second,1,a,size,fit,s,ox,oy);
-    g.drawImage(bioV625.surface,ox,oy,a.width*s,a.height*s);
-    if(first)drawPreviewArm(g,first,0,a,size,fit,s,ox,oy);
+    const size=1536,c=document.createElement('canvas');c.width=c.height=size;
+    const g=c.getContext('2d'),pose=previewLayout(size);
+    if(second)drawPreviewArm(g,second,1,pose);
+    drawPreviewBody(g,pose);
+    if(first)drawPreviewArm(g,first,0,pose);
     preview.src=c.toDataURL('image/png');c.width=c.height=1;
    }
    preview.key=key;
@@ -15066,14 +18141,15 @@ if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_BI
  function updateArmDetail(){
   addArmButtons();const item=partsItemV523(partsSelectedV523),arm=!!item&&item.slot==='arm',original=$('partsDetailEquipV523');
   if(original)original.hidden=arm;
-  for(const slot of armSlots){const b=$('partsDetail_'+slot+'_V631');if(!b)continue;b.hidden=!arm;if(!arm)continue;
-   const equipped=model.getArm(partsStateV523,slot)===item.id,label=slot==='arm1'?text('ARM 1','팔 1'):text('ARM 2','팔 2');
+  for(const slot of armSlots){const b=$('partsDetail_'+slot+'_V631');if(!b)continue;b.hidden=!arm||(!!focusArmV656&&focusArmV656!==slot);if(!arm)continue;
+   const equipped=model.getArm(partsStateV523,slot)===item.id,label=slot==='arm1'?text('MAIN ARM','메인팔'):text('SUB ARM','보조팔');
    b.textContent=label+' '+(equipped?text('REMOVE','해제'):text('EQUIP','장착'));b.setAttribute('aria-pressed',String(equipped));
   }
   if(arm){
+   if(focusArmV656)homeSetTextV522('partsDetailNameV523',variantTitleV656(item,focusArmV656));
    const slots=armSlots.filter(slot=>model.getArm(partsStateV523,slot)===item.id);
-   homeSetTextV522('partsDetailStateV523',slots.length?text('Equipped: ','장착: ')+slots.map(slot=>slot==='arm1'?'1':'2').join(', '):text('In storage','보관 중'));
-   homeSetTextV522('partsDetailSlotV523',text('ARM 1 / ARM 2','팔 1 / 팔 2'));
+   homeSetTextV522('partsDetailStateV523',slots.length?text('Equipped: ','장착: ')+slots.map(slot=>slot==='arm1'?text('MAIN','메인'):text('SUB','보조')).join(', '):text('In storage','보관 중'));
+   homeSetTextV522('partsDetailSlotV523',text('MAIN ARM / SUB ARM','메인팔 / 보조팔'));
    const art=window.__EVOLVE_DUAL_ARM_ART_V631__,mode=itemMode(item.id),failed=art?.status(item.id)==='error';
    homeSetTextV522('partsDetailHintV523',failed?text('Choose an arm. The existing item image could not be loaded.','팔을 선택하세요. 기존 장비 이미지를 불러오지 못했습니다.'):mode?text('Choose which arm to equip or remove.','장착하거나 해제할 팔을 선택하세요.'):text('Choose an arm. This item\'s combat appearance is not yet connected.','팔을 선택하세요. 이 장비의 전투 외형은 아직 연결 중입니다.'));
   }
@@ -15081,17 +18157,84 @@ if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_BI
  function applyArm(slot){
   const item=partsItemV523(partsSelectedV523);if(!item||item.slot!=='arm')return false;
   const remove=model.getArm(partsStateV523,slot)===item.id;
-  partsStateV523=model.setArm(partsStateV523,slot,remove?null:item.id,isArm);
+  partsStateV523=model.setArm(partsStateV523,slot,remove?null:item.id,isArm);focusArmV656=null;
   const saved=savePartsV523();preferredArm=slot;
   playerMotionV586.attack=null;playerMotionV586.cooldown=.18;player.shoot=.18;
   renderEvolvePartsV523(true);closePartsDetailV523();
-  partsToastV523(partsNameV523(item)+' · '+(slot==='arm1'?text('ARM 1','팔 1'):text('ARM 2','팔 2'))+' · '+(remove?text('Removed','해제됨'):text('Equipped','장착됨'))+(saved?'':text(' · This session only',' · 이번 실행에만 적용')));
+  partsToastV523(partsNameV523(item)+' · '+(slot==='arm1'?text('MAIN ARM','메인팔'):text('SUB ARM','보조팔'))+' · '+(remove?text('Removed','해제됨'):text('Equipped','장착됨'))+(saved?'':text(' · This session only',' · 이번 실행에만 적용')));
   return true;
  }
  function selectArmSlot(e){
   const b=e.target?.closest?.('button[data-arm-slot-v631]');if(!b)return;
   e.stopImmediatePropagation();const slot=b.dataset.armSlotV631;preferredArm=slot;
-  const id=model.getArm(partsStateV523,slot);if(id)openPartsDetailV523(id);else setPartsFilterV523('arm');
+  const id=model.getArm(partsStateV523,slot);focusArmV656=id?slot:null;if(id)openPartsDetailV523(id);else setPartsFilterV523('arm');
+ }
+ // V656 inventory: duplicate VIEW models only, not combat items or save records.
+ // Distinct MAIN/SUB cards reuse the existing single weapon painting. Sub arm is
+ // mirrored so the two anatomical sides are distinguishable without a new image.
+ let focusArmV656=null;
+ const variantNamesV656={
+  arm_cannon:{arm1:['메인총','MAIN GUN'],arm2:['보조총','SUB GUN']},
+  arm_blades:{arm1:['메인칼','MAIN BLADE'],arm2:['보조칼','SUB BLADE']},
+  arm_electric:{arm1:['메인 전기총','MAIN ELECTRIC'],arm2:['보조 전기총','SUB ELECTRIC']}
+ };
+ const variantTitleV656=(item,slot)=>{
+  const names=variantNamesV656[item.id]?.[slot];return names?text(names[1],names[0]):partsNameV523(item);
+ };
+ function decorateSingleV656(button,item,slot){
+  const img=button.querySelector('img');if(img){
+   // The V523 shared arm picture is replaced by one ORIGINAL gun/blade art.
+   const asset=partsArtV523(item);if(img.getAttribute('src')!==asset)img.src=asset;
+   img.classList.add('v656SingleArmArt');img.classList.toggle('v656SubArmArt',slot==='arm2');
+  }
+  button.dataset.armVariantV656=slot;
+  const title=document.createElement('span');title.className='v656ArmTitle';title.textContent=variantTitleV656(item,slot);button.appendChild(title);
+  const rankName=partsNameV523(PARTS_RANKS_V523[item.rank]);
+  const worn=model.getArm(partsStateV523,slot)===item.id;
+  for(const b of button.querySelectorAll('.partsWornV523,.partsWornV631'))b.remove();
+  if(worn){const badge=document.createElement('span');badge.className='partsWornV631';badge.textContent='✓';badge.setAttribute('aria-hidden','true');button.appendChild(badge);}
+  button.setAttribute('aria-label',variantTitleV656(item,slot)+' · '+rankName+(worn?' · '+text('Equipped','장착 중'):''));
+ }
+ function renderArmVariantsV656(){
+  const grid=$('partsGridV523');if(!grid)return;
+  for(const button of [...grid.querySelectorAll('button[data-part-id]')]){
+   const item=partsItemV523(button.dataset.partId);if(!item||item.slot!=='arm')continue;
+   // New buttons are recreated by the original V523 renderer at each refresh.
+   if(button.dataset.armVariantV656)continue;
+   const sub=button.cloneNode(true);
+   decorateSingleV656(button,item,'arm1');decorateSingleV656(sub,item,'arm2');
+   button.after(sub);
+  }
+  const empty=$('partsInventoryEmptyV523');if(empty)empty.hidden=grid.querySelector('button[data-part-id]')!==null;
+ }
+ function paintArmSlotsV656(){
+  for(const slot of armSlots){
+   const button=$('partsSlot_'+(slot==='arm1'?'arm':'arm2')+'_V523');
+   const id=model.getArm(partsStateV523,slot),item=partsItemV523(id);
+   if(item?.slot!=='arm'||!button)continue;
+   // The slot badge remains MAIN/SUB; the actual illustration is single-weapon.
+   const img=button.querySelector('img');if(img){img.src=partsArtV523(item);img.classList.add('v656SingleArmArt');img.classList.toggle('v656SubArmArt',slot==='arm2');}
+   const label=button.querySelector('.partsArmNumberV631');if(label)label.textContent=slot==='arm1'?text('MAIN ARM','메인팔'):text('SUB ARM','보조팔');
+   button.setAttribute('aria-label',variantTitleV656(item,slot));
+  }
+ }
+ if(!document.getElementById('v656ArmSingleStyle')){
+  const style=document.createElement('style');style.id='v656ArmSingleStyle';
+  style.textContent='.partsItemV523[data-arm-variant-v656],.partsSlotV523[data-arm-slot-v631]{overflow:hidden}' +
+   '.v656SingleArmArt{object-fit:contain!important;transform:scale(.84)!important;transform-origin:center center!important}' +
+   '.v656SubArmArt{transform:scaleX(-.84) scaleY(.84)!important}' +
+   '.v656ArmTitle{position:absolute;bottom:2px;left:2px;right:2px;z-index:5;text-align:center;' +
+   'font:800 9px/1.2 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000,0 0 4px #000;background:#0505058c;border-radius:3px}' +
+   '.partsItemV523[data-arm-variant-v656] .partsGradeV523{top:3px;bottom:auto}' +
+   '#cards .card .rwSkillStars{display:none!important}';document.head.appendChild(style);
+ }
+ const gridV656=$('partsGridV523');
+ if(gridV656&&gridV656.dataset.armVariantsBound!=='1'){
+  gridV656.dataset.armVariantsBound='1';
+  gridV656.addEventListener('click',e=>{
+   const b=e.target.closest?.('button[data-arm-variant-v656]');
+   if(b){focusArmV656=b.dataset.armVariantV656;preferredArm=focusArmV656;}
+  },true);
  }
  hydrate();installStyle();addArmButtons();
  for(const id of ['partsLeftSlotsV523','partsRightSlotsV523'])$(id)?.addEventListener('click',selectArmSlot,true);
@@ -15103,9 +18246,9 @@ if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_BI
  renderEvolvePartsV523=function(...args){
   const before=partsRenderKeyV523,out=baseRender(...args);
   if(args[0]===true||before!==partsRenderKeyV523||!$('partsSlot_arm2_V523')){renderSlots();refreshGrid();}
-  updatePreview();return out;
+  renderArmVariantsV656();paintArmSlotsV656();updatePreview();return out;
  };
- window.__EVOLVE_DUAL_ARM_V631__={snapshot:()=>({arm1:model.getArm(partsStateV523,'arm1'),arm2:model.getArm(partsStateV523,'arm2'),preferredArm,slots:model.slotLayout.map(x=>x.id),legacyBack:partsStateV523.worn.back??null,gameRendererConnected:false})};
+ window.__EVOLVE_DUAL_ARM_V631__={previewLayers,snapshot:()=>({arm1:model.getArm(partsStateV523,'arm1'),arm2:model.getArm(partsStateV523,'arm2'),preferredArm,slots:model.slotLayout.map(x=>x.id),legacyBack:partsStateV523.worn.back??null,gameRendererConnected:false})};
  if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_DUAL_ARM_V631__.test={applyArm,refreshGrid,renderSlots,updatePreview,updateArmDetail};
  renderEvolvePartsV523(true);
 })();
@@ -15206,16 +18349,18 @@ if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_BI
   if(type==='cannon'){inMode('cannon',()=>bioArmV625(side,alpha));return;}
   if(type==='electric'){ctx.save();const filter=ctx.filter||'none';ctx.filter=(filter==='none'?'':filter+' ')+'hue-rotate(157deg) saturate(1.55) brightness(1.15)';inMode('cannon',()=>bioArmV625(side,alpha));ctx.restore();return;}
   if(type!=='blades')return;
-  const p=armItemWorldPointV589(side),angle=inMode('blades',()=>armItemAngleV589(side,playerBodyAngleV590()));
+  const p=armItemWorldPointV589(side),angle=inMode('blades',()=>weaponBladeAngleV690(side,playerBodyAngleV590()));
   armItemSpriteV589(ctx,mode,side,p,angle,(1+upgradeRunV593.bladeRange)*playerWorldScaleV603(),alpha,playerMotionV586.facing);
  }
  function drawBladeEffect(alpha=1){
-  const attack=playerMotionV586.attack;
-  if(attack?.kind!=='blades'||attack.age<.09||attack.age>=.34)return;
-  const previous=armSlashAngleV589(attack,Math.max(.09,attack.age-.065)),current=armSlashAngleV589(attack),radius=armSlashReachV589()-10;
-  ctx.save();ctx.translate(player.x,player.y);ctx.globalCompositeOperation='lighter';
-  for(let i=0;i<3;i++){ctx.globalAlpha=(.26-i*.06)*alpha;ctx.strokeStyle=i===0?'#f2f3ec':'#9cc5d2';ctx.lineWidth=i===0?3.2:1.2;ctx.beginPath();ctx.arc(0,0,radius-i*5,previous,current,attack.side===0);ctx.stroke();}
-  ctx.restore();
+  const attacks=[...weaponMotionV690.map(m=>m.swing),playerMotionV586.attack];
+  for(const attack of attacks){
+   if(attack?.kind!=='blades'||attack.age<.09||attack.age>=.34)continue;
+   const previous=armSlashAngleV589(attack,Math.max(.09,attack.age-.065)),current=armSlashAngleV589(attack),radius=armSlashReachV589()-10;
+   ctx.save();ctx.translate(player.x,player.y);ctx.globalCompositeOperation='lighter';
+   for(let i=0;i<3;i++){ctx.globalAlpha=(.26-i*.06)*alpha;ctx.strokeStyle=i===0?'#f2f3ec':'#9cc5d2';ctx.lineWidth=i===0?3.2:1.2;ctx.beginPath();ctx.arc(0,0,radius-i*5,previous,current,attack.side===0);ctx.stroke();}
+   ctx.restore();
+  }
  }
  window.__EVOLVE_DUAL_ARM_DRAW_V631__={side:drawSide,effect:drawBladeEffect};
  // If the newer character art is unavailable, retain the fallback renderer
@@ -15273,6 +18418,10 @@ if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_BI
   read:()=>({equipped:has('electric'),dual:window.__EVOLVE_ELECTRIC_GUN_DUAL_V709__(),arms:[itemId(0),itemId(1)],chain:lightningV576.read(),secondChain:lightningV645.read(),cannonCount:[0,1].filter(side=>typeOf(itemId(side))==='cannon').length,originalV576:true}),
   test:new URLSearchParams(location.search).get('evolveQA')==='1'?{typeOf,has,origin:a=>window.__EVOLVE_ELECTRIC_GUN_ORIGIN_V708__(a),active:()=>window.__EVOLVE_ELECTRIC_GUN_ACTIVE_V708__()}:undefined
  };
+  window.__EVOLVE_ELECTRIC_VISUAL_REPORT_V647__={
+ read:()=>({dual:window.__EVOLVE_ELECTRIC_GUN_DUAL_V709__?.(),primaryLane:window.__EVOLVE_ELECTRIC_GUN_DUAL_V709__?.()?-1:0,secondaryLane:1,firstPrimary:!!firstElectricTargetV647,categoryTotals:{...runDamageDetailR19},labels:'weapon and pulse'}),
+ test:new URLSearchParams(location.search).get('evolveQA')==='1'?{primary:()=>lightningV576.context(),secondary:()=>lightningV645.context(),report:()=>({...runDamageDetailR19})}:undefined
+};
   window.__EVOLVE_DUAL_WEAPON_V645__={
    read:()=>({arms:[itemId(0),itemId(1)],cannons:[0,1].filter(side=>typeOf(itemId(side))==='cannon').length,electrics:[0,1].filter(side=>typeOf(itemId(side))==='electric').length,primary:lightningV576.read(),secondary:lightningV645.read(),mode:'per-equipped-weapon'}),
    test:new URLSearchParams(location.search).get('evolveQA')==='1'?{origin:(side,a)=>window.__EVOLVE_ELECTRIC_GUN_ORIGIN_V708__(a,side),primary:()=>lightningV576.context(),secondary:()=>lightningV645.context()}:undefined
@@ -15308,22 +18457,24 @@ function createWeaponHitReactionsV612(host) {
   function receive(event,target) {
     if(!target||event.type!=='hit'||!(event.damage>0)||!['gun','blade'].includes(event.weapon))return false;
     const weapon=event.weapon,time=now(),heavy=strong(event,target),settings=cfg();
+    // GP09: V647's synchronous hit source keeps MAIN vs MINI visual-only.
+    const slot=event.slot==='mini'||host.slot?.()==='mini'?'mini':'main';
     const angle=Number.isFinite(event.angle)?event.angle:0;
     const old=poses.get(target);
     if(old&&old.weapon===weapon&&time-old.at<.028&&(!heavy||old.heavy)){
       stats.coalesced++;return false;
     }
     const major=!!(target.finalBoss||target.elite),life=weapon==='gun'?(heavy?.20:.155):(heavy?.21:.17);
-    const pose={weapon,at:time,life:weapon==='gun'?(heavy?.145:.105):(heavy?.165:.135),heavy,angle,major,boss:!!target.finalBoss};
+    const pose={weapon,slot,at:time,life:weapon==='gun'?(heavy?.145:.105):(heavy?.165:.135),heavy,angle,major,boss:!!target.finalBoss};
     if(!target.dead){poses.set(target,pose);active.add(target);}
     const limit=settings.reducedMotion?16:(host.crowd&&host.crowd()>180?28:48);
     if(effects.length>=limit){effects.shift();stats.dropped++;}
     const size=weapon==='gun'?(heavy?48:36):(heavy?68:54);
     const radius=Math.min(24,Math.max(5,target.r||10));
-    effects.push({weapon,at:time,life:settings.reducedMotion?.085:life,heavy,angle,
+    effects.push({weapon,slot,major,at:time,life:settings.reducedMotion?.085:life,heavy,angle,
       x:event.x-(weapon==='gun'?Math.cos(angle)*radius*.36:0),
       y:event.y-(major?Math.min(18,radius*.5):7)-(weapon==='gun'?Math.sin(angle)*radius*.36:0),
-      size:major?size*1.12:size});
+      size:(major?size*1.12:size)*(slot==='mini'?(weapon==='gun'?.77:.78):1)});
     stats[weapon]++;stats[heavy?'heavy':'normal']++;stats.peak=Math.max(stats.peak,effects.length);
     return true;
   }
@@ -15339,7 +18490,7 @@ function createWeaponHitReactionsV612(host) {
     const q=clamp((now()-p.at)/p.life,0,1);if(q>=1)return null;
     const impulse=Math.sin(Math.min(1,q/.23)*Math.PI/2)*Math.exp(-q*5.5);
     const rebound=q>.35?Math.sin((q-.35)/.65*Math.PI)*.12:0;
-    const amount=(impulse-rebound)*(p.heavy?1.35:1)*(p.boss?.14:p.major?.52:1);
+    const amount=(impulse-rebound)*(p.heavy?1.35:1)*(p.boss?.14:p.major?.52:1)*(p.slot==='mini'&&p.weapon==='blade'?.70:1);
     const x=Math.cos(p.angle),y=Math.sin(p.angle),blade=p.weapon==='blade';
     return {sx:1-amount*(blade?.068:.095)*(x*x+.28),
       sy:1+amount*(blade?.045:.058)*(x*x+.18)-amount*.035*y*y,
@@ -15348,8 +18499,32 @@ function createWeaponHitReactionsV612(host) {
   }
   function draw(ctx) {
     const time=now(),settings=cfg();stats.drawn=0;
-    for(const e of effects){
+    // GP09-070: one representative visual per nearby impact in dense swarms.
+    // Original hit events, target poses and combat math are untouched.
+    const crowded=host.crowd&&host.crowd()>150;
+    for(let index=0;index<effects.length;index++){
+      const e=effects[index];
       const age=time-e.at;if(age<0||age>=e.life||host.visible&&!host.visible(e.x,e.y,e.size))continue;
+      // Reuse the existing bounded queue (<=28 in swarms), no extra particles,
+      // Set/Map allocation or intervals. Favor boss, heavy, main-arm impacts.
+      if(crowded){
+        const weight=(e.major?8:0)+(e.heavy?4:0)+(e.slot==='main'?2:0);
+        let occluded=false;
+        for(let j=0;j<effects.length;j++){
+          if(j===index)continue;
+          const other=effects[j],otherAge=time-other.at;
+          if(otherAge<0||otherAge>=other.life||
+             Math.abs(other.x-e.x)>22||Math.abs(other.y-e.y)>22)continue;
+          if(host.visible&&!host.visible(other.x,other.y,other.size))continue;
+          const otherImage=images[other.weapon];
+          if(!otherImage.complete||!otherImage.naturalWidth)continue;
+          const otherWeight=(other.major?8:0)+(other.heavy?4:0)+(other.slot==='main'?2:0);
+          if(otherWeight>weight||(otherWeight===weight&&j>index)){
+            occluded=true;break;
+          }
+        }
+        if(occluded)continue;
+      }
       const image=images[e.weapon];if(!image.complete||!image.naturalWidth)continue;
       const q=clamp(age/e.life,0,.999),frame=settings.reducedMotion?1:Math.min(3,Math.floor(q*4));
       const x0=Math.round(frame*image.naturalWidth/4),x1=Math.round((frame+1)*image.naturalWidth/4);
@@ -15357,7 +18532,21 @@ function createWeaponHitReactionsV612(host) {
       const fade=Math.min(1,(1-q)*3.2),alpha=(settings.flash===0?.60:settings.flash===1?.78:.95)*fade;
       ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.angle-(e.weapon==='blade'?Math.PI/4:0));
       ctx.globalAlpha=alpha;ctx.globalCompositeOperation='source-over';ctx.imageSmoothingEnabled=true;
-      ctx.drawImage(image,x0,y0,x1-x0,y1-y0,-e.size/2,-e.size/2,e.size,e.size);ctx.restore();stats.drawn++;
+      ctx.drawImage(image,x0,y0,x1-x0,y1-y0,-e.size/2,-e.size/2,e.size,e.size);
+      // GP09: readable directional contact tick only for a heavy gun/blade impact.
+      // Uses the existing hit's atlas position, life, visibility and effect budget.
+      // Never flashes the screen, spawns another particle or touches combat state.
+      if(e.heavy&&!settings.reducedMotion&&settings.flash!==0){
+        // GP09: mini gun is visibly lighter; one tick per existing hit object.
+        const mini=e.slot==='mini';
+        const reach=Math.min(mini?8:12,e.size*(mini?.16:.19));
+        ctx.globalAlpha=Math.min(mini?.55:.72,alpha*(mini?.55:.72));
+        ctx.strokeStyle=e.weapon==='gun'?(mini?'#8ae6ff':'#ffe6b8'):(mini?'#a1dfff':'#d6edff');
+        ctx.lineWidth=mini?1.15:1.6;ctx.beginPath();
+        ctx.moveTo(-reach,-reach*.38);ctx.lineTo(-reach*.24,0);ctx.lineTo(-reach,reach*.38);
+        ctx.stroke();
+      }
+      ctx.restore();stats.drawn++;
     }
   }
   function reset(){effects.length=0;active.clear();poses=new WeakMap();clock=0;for(const key of Object.keys(stats))stats[key]=0;}
@@ -15369,14 +18558,14 @@ function createWeaponHitReactionsV612(host) {
 
 /* Installed inside the existing engine closure after all weapon modules. */
 let weaponHitSourceV612=null,weaponHitTargetV612=null,weaponHitConnectedV612=false;
-function withWeaponHitSourceV612(weapon,angle,callback){
- const old=weaponHitSourceV612;weaponHitSourceV612={weapon,angle};
+function withWeaponHitSourceV612(weapon,angle,callback,slot='main'){
+ const old=weaponHitSourceV612;weaponHitSourceV612={weapon,angle,slot};
  try{return callback();}finally{weaponHitSourceV612=old;}
 }
 const weaponHitArtV612={"gun":"assets/b4ea6a0d3ae63c2d6d53ec0581da5325c94cef3dc6afcaa5891a6eb837470a86.png","blade":"assets/03b2be4f024786e4315e740c0dff084be9b09bf7ceb2c1284676a6154e26f9f2.png"};
 const weaponHitFeedbackV612=createWeaponHitReactionsV612({art:weaponHitArtV612,
  image:()=>new Image(),time:()=>t,settings:feedbackCfg,crowd:()=>enemies.length,
- visible:(x,y,r)=>worldCircleVisibleV441(x,y,r,8)});
+ slot:()=>weaponHitSourceV612?.slot,visible:(x,y,r)=>worldCircleVisibleV441(x,y,r,8)});
 function weaponHitConnectV612(bridge=window.EVOLVE_HIT_EVENTS){
  if(weaponHitConnectedV612||!bridge)return;
  bridge.subscribe(event=>weaponHitFeedbackV612.receive(event,weaponHitTargetV612));weaponHitConnectedV612=true;
@@ -15706,7 +18895,7 @@ gpuEnemyVisualV426=function(enemy){
 const monsterFeedbackDrawBaseV614=drawEnemy;
 drawEnemy=function(enemy,shadowOnly=false){
  const p=monsterFeedbackV614.pose(enemy);
- if(!p||shadowOnly)return monsterFeedbackDrawBaseV614(enemy,shadowOnly);
+ if(!p||shadowOnly||spitterUserAttackVisualV705(enemy)||symbioteUserAttackVisualV709(enemy))return monsterFeedbackDrawBaseV614(enemy,shadowOnly);
  ctx.save();ctx.translate(enemy.x,enemy.y+p.bob);ctx.rotate(p.rot);ctx.scale(p.sx,p.sy);ctx.translate(-enemy.x,-enemy.y);
  try{return monsterFeedbackDrawBaseV614(enemy,shadowOnly);}finally{ctx.restore();}
 };
@@ -15726,6 +18915,82 @@ if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_MO
  echo:(e,d)=>monsterFeedbackV614.attachEcho(e,d),reset:()=>monsterFeedbackV614.reset(),
  context:()=>({enemies,player,deathEchoes,ctx,draw,update,reset,returnToHome,feedback:feedbackCfg()})
 };
+
+// Correct the final sprite drawing entry point, including the clarity path.
+// The transparent margin is only a staging canvas; body pixels retain the
+// same world scale and anchor as the walking sprite.
+const basicSpriteDrawBaseV699=drawSpriteImage;
+drawSpriteImage=function(img,x,y,maxSize,rot=0,alpha=1,yOffset=0,sx=1,sy=1){
+ if(img?._basicRenderScaleV698){
+  const off=maxSize*(img._basicYOffsetRatioV698||0)*sy;
+  x-=Math.sin(rot)*off;yOffset+=Math.cos(rot)*off;maxSize*=img._basicRenderScaleV698;
+ }
+ return basicSpriteDrawBaseV699(img,x,y,maxSize,rot,alpha,yOffset,sx,sy);
+};
+// Match the brute's body/ground shift to its own attack clock. The normal walk
+// pose returns untouched when there is no QA basic attack in progress.
+const basicGpuVisualBaseV698=gpuEnemyVisualV426;
+gpuEnemyVisualV426=function(e){
+ const v=basicGpuVisualBaseV698(e),p=basicAttackBodyPoseV698(e,v.size);if(!p){if(e.type==='brute'&&ordinaryBasicSelectedV698(e))return {...v,size:v.size*1.062,bob:0,rot:0,sx:v.sx<0?-1:1,sy:1};if(symbioteUserAttackVisualV709(e))return {...v,bob:0,rot:0,sx:v.sx<0?-1:1,sy:1};return v;}
+ const stable=e.type==='brute'||(spitterUserAttackVisualV705(e)||symbioteUserAttackVisualV709(e));
+ return {...v,bob:stable?0:v.bob+p.dy,rot:stable?0:v.rot+p.rotation,sx:(stable?1:Math.abs(v.sx))*(p.faceLeft?-1:1),sy:stable?1:v.sy,_basicShiftXV698:p.dx};
+};
+const basicDrawEnemyBaseV698=drawEnemy;
+drawEnemy=function(e,shadowOnly=false){
+ const p=basicAttackBodyPoseV698(e,gpuEnemyBaseSizeV426(e));if(!p)return basicDrawEnemyBaseV698(e,shadowOnly);
+ ctx.save();ctx.translate(p.dx,p.dy);ctx.translate(e.x,e.y);ctx.rotate(p.rotation);
+ if(p.faceLeft!==(player.x<e.x))ctx.scale(-1,1);
+ ctx.translate(-e.x,-e.y);try{return basicDrawEnemyBaseV698(e,shadowOnly)}finally{ctx.restore()}
+};
+
+// Temporary controls in opted-in local QA only; they never change live saves.
+if(ordinaryBasicDebugEnabledV698){
+ const box=document.createElement('section');box.id='basicAttackQAPanelV698';
+ box.style.cssText='position:fixed;left:8px;top:8px;z-index:2147483000;background:#101820;color:#fff;padding:8px;font:12px sans-serif;border:1px solid #6b8';
+ const select=document.createElement('select');select.setAttribute('aria-label','시험 몬스터');
+ for(const type of Object.keys(BASIC_ATTACK_FRAME_COUNTS_V698)){const o=document.createElement('option');o.value=o.textContent=type;select.appendChild(o)}
+ const button=document.createElement('button');button.textContent='시험 몬스터 소환';
+ const reset=document.createElement('button');reset.textContent='시험 체력 회복';
+ const direction=document.createElement('select');direction.setAttribute('aria-label','시험 출현 방향');for(const [label,angle] of [['오른쪽',0],['위쪽',-Math.PI/2],['왼쪽',Math.PI],['아래쪽',Math.PI/2]]){const option=document.createElement('option');option.value=String(angle);option.textContent=label;direction.appendChild(option);}
+ const status=document.createElement('p');status.textContent='시험 전투 시작 후 사용';
+ const diagnostics=document.createElement('p');diagnostics.textContent='모션 준비 중';
+ const preview=document.createElement('canvas');preview.width=200;preview.height=200;preview.setAttribute('aria-label','시험 몬스터 동작 확대');
+ preview.style.cssText='position:relative;inset:auto;width:160px;height:160px;display:block;background:#303638;image-rendering:auto';
+ let last=null,seenFrames=new Set(),wasActive=false,recovered=false,counts={hit:0,impact:0,fire:0},minGap=Infinity;
+ window.__EVOLVE_BASIC_ATTACK_QA_V698__.record=(e,kind)=>{if(e===last&&Object.hasOwn(counts,kind))counts[kind]++};
+ reset.onclick=()=>{
+  if(!running||ended||choosing||rewardChoosing){status.textContent='전투를 시작하고 강화 선택을 마친 뒤 사용';return}
+  for(const e of enemies)if(!e.finalBoss&&!e.elite&&!e.nemesis)e.dead=true;
+  eBullets.length=0;player.hp=player.maxHp;last=null;seenFrames=new Set();wasActive=recovered=false;counts={hit:0,impact:0,fire:0};
+  status.textContent='시험 체력 회복';
+ };
+ button.onclick=()=>{
+  if(!running||ended||choosing||rewardChoosing){status.textContent='전투를 시작하고 강화 선택을 마친 뒤 사용';return}
+  const c=MONSTER_CATALOG_V593.find(x=>x.id===select.value&&!x.elite&&!x.boss);if(!c){status.textContent='시험 대상 없음';return}
+  const previous=evolveAdminEnabledV585;let e;
+  try{evolveAdminEnabledV585=true;e=monsterCatalogSpawnOneV593(c);}catch(err){status.textContent='소환 실패: '+err.message;return}finally{evolveAdminEnabledV585=previous}
+  if(!e){status.textContent='접근 가능한 소환 위치 없음';return}
+  if(last)last.dead=true;last=e;e.shot=0;e.maxHp=e.hp=999999;seenFrames=new Set();wasActive=recovered=false;counts={hit:0,impact:0,fire:0};minGap=Infinity;
+  const cfg=ordinaryBasicRuntimeV698.config[e.type],distance=e.type==='runner'?ordinaryBasicRuntimeV698.contactDistance(e,player)+gpuEnemyBaseSizeV426(e)*2:e.type==='crawler'?110:(cfg.range?Math.min(150,cfg.range*.6):e.r+player.r+Math.max(0,cfg.reach-2));
+  let chosenDirection=null;for(const a of [Number(direction.value),0,-Math.PI/2,Math.PI,Math.PI/2]){
+   const x=player.x+Math.cos(a)*distance,y=player.y+Math.sin(a)*distance;
+   if(!terrainHitV418(player.x,player.y,x,y,e.r)&&terrainBodyClearV505({x,y},e.r)){e.x=x;e.y=y;chosenDirection=a;break}
+  }
+  status.textContent='소환: '+e.type+' · 방향 '+(chosenDirection==null?'위치 없음':Math.round(chosenDirection*180/Math.PI)+'°');
+ };
+ box.append(select,direction,button,reset,status,diagnostics,preview);document.body.appendChild(box);
+ setInterval(()=>{const s=last&&ordinaryBasicRuntimeV698.state(last),key=last&&basicAttackFrameKeyV698(last);
+  if(last&&!last.dead)minGap=Math.min(minGap,Math.hypot(last.x-player.x,last.y-player.y));
+  diagnostics.textContent='프레임 '+basicAttackFramesV698.size+' · '+(last?(last.dead?'소환체 종료':s?'공격 '+s.age.toFixed(2)+'초 '+(key||'기본그림'):'접근/대기'):'대기')+' · 타격 '+counts.hit+' · 발사 '+counts.fire+' · 복귀 '+(recovered?'확인':'대기')+' · 걸음 '+(s?.crawlerEntryFrameV700??'-')+'→'+(s?.crawlerExitFrameV700??'-')+' · 렌더 '+(gpuEnemyBatchEnabledV426&&gpuEnemyBatchReadyV426&&gpuWorldReadyV428?'GPU':'Canvas')+' · 플레이어 HP '+Math.round(player.hp||0)+(last&&Number.isFinite(minGap)?' · 최소 거리 '+minGap.toFixed(1)+' · 접촉 기준 '+ordinaryBasicRuntimeV698.contactDistance(last,player).toFixed(1):'');
+ },250);
+ setInterval(()=>{const g=preview.getContext('2d');g.clearRect(0,0,preview.width,preview.height);if(!last||last.dead)return;
+  const key=basicAttackFrameKeyV698(last),s=ordinaryBasicRuntimeV698.state(last);if(s)wasActive=true;else if(wasActive)recovered=true;if(key)seenFrames.add(key);
+  const appearance=last.visualSetV516==='legacy'?'legacy_'+last.type:last.type;
+  const im=key?basicAttackFramesV698.get(key):monsterSurfaceV577(appearance,0);if(!im)return;
+  const size=176,scale=(im._basicRenderScaleV698||1)*size/Math.max(im.width,im.height),offset=size*(im._basicYOffsetRatioV698||0);
+  const p=ordinaryBasicRuntimeV698.pose(last),r=last.type==='runner'&&p?runnerAttackRotationV701(p.aimX,p.aimY,p.progress):(p?.lean||0)*.12;g.save();g.translate(100,100);g.rotate(r);if(p?.aimX<0)g.scale(-1,1);g.drawImage(im,-im.width*scale/2,offset-im.height*scale/2,im.width*scale,im.height*scale);g.restore();
+ },50);
+}
 
 /* STEP07_V614_END */
 /* M04_CORE_V617_BEGIN */
@@ -15878,26 +19143,28 @@ function ambientShadowCellV627(image,frame,art){
  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=24;
  const g=canvas.getContext('2d');if(!g)return null;
  try{
-  g.drawImage(image,(frame%art.columns)*art.cellWidth,Math.floor(frame/art.columns)*art.cellHeight,
+  if(image===bioV625.surface)g.drawImage(image,0,0,image.width,image.height,0,0,canvas.width,canvas.height);
+  else g.drawImage(image,(frame%art.columns)*art.cellWidth,Math.floor(frame/art.columns)*art.cellHeight,
    art.cellWidth,art.cellHeight,0,0,canvas.width,canvas.height);
   g.globalCompositeOperation='source-in';g.fillStyle='#000';g.fillRect(0,0,canvas.width,canvas.height);
   cells.set(frame,canvas);ambientStatsV627.shadowBuilds++;return canvas;
  }catch(error){ambientStatsV627.failures++;return null;}
 }
 function ambientDrawShadowV627(pose,m){
- const a=bioArtV625,world=playerWorldScaleV603(),unit=mutantBaseScaleV599*world;
+ const a=bioArtV625,world=bioWorldVisualScaleV693(),unit=mutantBaseScaleV599*world;
  const idle=Math.floor((m.clock%a.cycleSeconds)/a.cycleSeconds*a.frames),
   walk=Math.floor((m.distance%a.gaitDistance)/a.gaitDistance*a.frames),blend=ambientClampV627(m.blend||0,0,1);
- const opacity=ambientProfileV627().shadow;
- ctx.save();ctx.translate(player.x,player.y+9*world);ctx.rotate(pose.rotation);ctx.scale(pose.facing,1);
+ const opacity=ambientClampV627(ambientProfileV627().shadow||0,.30,.48);
+ ctx.save();ctx.translate(player.x,player.y+24*world);ctx.rotate(pose.rotation);ctx.scale(pose.facing,1);
  // A soft underlying patch and a frame-shaped contact shadow remain independent
  // of the particular core texture or colour.
- ctx.globalAlpha=opacity*.38;ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(0,0,21*world,7*world,0,0,TAU);ctx.fill();
+ ctx.globalAlpha=opacity*.72;ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(0,0,23*world,7*world,0,0,TAU);ctx.fill();
+ ctx.globalAlpha=opacity*.45;ctx.beginPath();ctx.ellipse(0,0,15*world,4*world,0,0,TAU);ctx.fill();
  const put=(image,frame,alpha)=>{
   if(alpha<=.01)return;const cell=ambientShadowCellV627(image,frame,a);if(!cell)return;
   ctx.globalAlpha=opacity*alpha;ctx.drawImage(cell,-a.anchor[0]*unit,-5*world,a.width*unit,10*world);
  };
- put(bioV625.images.idleAtlas,idle,1-blend);put(bioV625.images.walkAtlas,walk,blend);
+ put(bioV625.surface,0,1);
  ctx.restore();
 }
 window.__EVOLVE_AUTO_AMBIENT_V627__={
@@ -15906,6 +19173,1005 @@ window.__EVOLVE_AUTO_AMBIENT_V627__={
 if(new URLSearchParams(location.search).get('evolveQA')==='1'){
  window.__EVOLVE_AUTO_AMBIENT_V627__.test={profileFromPixels:ambientProfileFromPixelsV627,sample:ambientSampleV627};
 }
+
+/* EVOLVE_V654_RUNTIME_BRIDGE_V2: production default-on with manual emergency fallback */
+/* EVOLVE V654 RUN-TIME BRIDGE V2 — inside original engine closure.
+   New combat/card bridge is enabled during normal public play, with a query-only
+   fallback for the original mode. Original save keys remain unchanged. */
+(function(){
+ 'use strict';
+ const url=new URLSearchParams(location.search);
+ // Public build: enable the verified dual-arm growth/combat/card bridge by default.
+ // Emergency legacy fallback: ?evolveRework=0 (does not mutate saved data).
+ // Individual developer switches can still explicitly disable a subsystem.
+ const requested=url.get('evolveRework')!=='0';
+ const active=requested&&url.get('evolveReworkCombat')!=='0'&&url.get('evolveReworkCards')!=='0';
+ const report={version:2,requested,active:false,errors:[],events:[],effects:0,
+  read:()=>({version:2,requested,active:report.active,errors:[...report.errors],events:report.events.slice(-20),effects:report.effects,ultimate:report.ultimate||null})};
+ window.__EVOLVE_REWORK_INTEGRATION_V2__=report;
+ if(!active)return;
+ const needed=['EVOLVE_WEAPON_GROWTH_V1','EVOLVE_RARITY_CARDS_V1','EVOLVE_DUAL_COMBAT_V1',
+  'EVOLVE_GUN_SKILLS_V1','EVOLVE_ARC_BLADE_SKILLS_V1','EVOLVE_COMBAT_SUITE_V1','EVOLVE_SURVIVAL_ULTIMATE_V1','EVOLVE_ULTIMATE_FORMS_V1'];
+ for(const n of needed)if(!window[n]){report.errors.push('missing module:'+n);return;}
+ if(typeof firePlayer!=='function'||typeof hurtEnemy!=='function'||typeof chooseLevelPicks!=='function'||
+  typeof effectivePickup!=='function'||typeof reset!=='function'||typeof update!=='function'||
+  typeof playerDamage!=='function'||!window.EVOLVE_DUAL_ARM_MODEL_V631){report.errors.push('V647 function anchor missing');return;}
+ const model=window.EVOLVE_DUAL_ARM_MODEL_V631;
+ const equip=()=>({arm1:model.getArm(partsStateV523,'arm1'),arm2:model.getArm(partsStateV523,'arm2')});
+ const kind=id=>id==='arm_cannon'?'gun':id==='arm_electric'?'electric':id==='arm_blades'?'blade':null;
+ const compat=()=>{const a=equip();return {main:kind(a.arm1),mini:kind(a.arm2)}};
+ const visible=(origin,e)=>!!e&&!e.dead&&e.hp>0&&!e.arrivalInvuln&&
+   (!window.__EVOLVE_REWORK_SAFETY_TARGET__||window.__EVOLVE_REWORK_SAFETY_TARGET__(e))&&
+   (typeof screenCombatTargetV637!=='function'||screenCombatTargetV637(e))&&
+   (typeof terrainHitV418!=='function'||!terrainHitV418(origin.x,origin.y,e.x,e.y,1));
+ let suite=null,utility=null,sig='',ultimate=null,ultimateForms=null,previousMaxHP=1,previousMove=1;
+ const arcVisuals=[];
+ let mainDisplayLevelV656=0;
+ const syncMainDisplayV656=()=>{mainDisplayLevelV656=suite?.cards?.read()?.growth?.slots?.main?.level||0;};
+ window.__EVOLVE_VISIBLE_MAIN_ARM_LEVEL_V656__=()=>mainDisplayLevelV656;
+ const safe=fn=>{try{return fn()}catch(e){if(report.errors.length<16)report.errors.push(String(e?.message||e));return null}};
+ function deal(enemy,dmg,meta={}){
+  if(!(dmg>0)||!visible(player,enemy))return;
+  const source=String(meta.source||''),electric=source.includes('electric'),
+        blade=source.includes('blade'),side=meta.slot==='mini'?1:0;
+  // V647 mixed-arm fix: the legacy V593 damage classifier reads the primary
+  // equipment's armItemModeV589() and upgradeDamageSourceV593, not the V612
+  // weapon hit-source context. Without a scoped override, a gun in arm2 can
+  // receive blade modifiers (and a blade in arm2 can receive gun modifiers).
+  // Restore BOTH bindings synchronously even if a hit/feedback hook throws.
+  const oldSide=electricDamageSideV647;
+  const oldMode=armItemModeV589,oldUpgradeSource=upgradeDamageSourceV593;
+  try{
+   if(electric){electricDamageSideV647=side;hurtEnemy(enemy,dmg,'arc');}
+   else{
+    armItemModeV589=()=>blade?'blades':'cannon';
+    upgradeDamageSourceV593=blade?null:'gun';
+    withWeaponHitSourceV612(blade?'blade':'gun',
+     Math.atan2(enemy.y-player.y,enemy.x-player.x),()=>hurtEnemy(enemy,dmg,'arm'),meta.slot==='mini'?'mini':'main');
+   }
+  }finally{
+   armItemModeV589=oldMode;upgradeDamageSourceV593=oldUpgradeSource;
+   electricDamageSideV647=oldSide;
+  }
+ }
+ const host={
+  coreProfile:CORE_BASE_RUNTIME_V677.weaponProfile,
+  enemies:()=>enemies,
+  origin:slot=>{const side=slot==='mini'?1:0;return safe(()=>armItemWorldPointV589(side))||{x:player.x,y:player.y}},
+  visible,
+  damage:(enemy,dmg,meta={})=>{
+   if(!(dmg>0)||!visible(player,enemy))return;
+   const electric=String(meta.source||'').startsWith('electric');
+   const blade=String(meta.source||'').startsWith('blade');
+   const slot=meta.slot==='mini'?1:0;
+   // Base hit and extra ultimate hits use one primitive; extra hits NEVER
+   // recursively generate new pulses, XP magnets or unlimited lightning.
+   deal(enemy,dmg* (ultimate?(electric?1.55:blade?1.35:1.40):1),meta);
+   if(!String(meta.source||'').startsWith('ultimate_'))ultimateForms?.onBaseHit(enemy,dmg,meta.source);
+  },
+  push:(e,dx,dy)=>{if(e&&!e.dead&&!e.elite&&!e.finalBoss){e.kx=(e.kx||0)+dx;e.ky=(e.ky||0)+dy}},
+  vfx:e=>{
+   // Bounded original-particle vocabulary, no new textures, no XP side effects.
+   if(!e||!running||ended)return;
+   weaponMotionEventV690(e);
+   if(e.kind==='arc'&&e.from&&e.to&&arcVisuals.length<80){
+    arcVisuals.push({from:{...e.from},to:{...e.to},mini:e.slot==='mini',until:t+.17});
+   }
+   if(particles.length>600)return;
+   const x=e.x??e.from?.x??player.x,y=e.y??e.from?.y??player.y;
+   const isArc=['arc','arcOverload','electricDeathBurst','ultimatePulse'].includes(e.kind);
+   if(isArc&&e.kind==='arc'&&e.hop>3)return;
+   particles.push({kind:isArc?'motionRing':e.kind.includes('Slash')?'motionRing':'muzzle',
+    x,y,vx:0,vy:0,r:isArc?3:2,max:isArc?15:10,life:isArc?.14:.10,maxLife:isArc?.14:.10,color:isArc?'#86ecff':'warm'});
+   report.effects++;
+  },autoCollide:true
+ };
+ function init(){
+  const e=equip(),s=JSON.stringify(e);if(suite&&s===sig)return;
+  sig=s;previousMaxHP=previousMove=1;ultimate=null;
+  suite=window.EVOLVE_COMBAT_SUITE_V1.create({equipped:e,host,ultimateChance:.05});syncMainDisplayV656();
+  ultimateForms=window.EVOLVE_ULTIMATE_FORMS_V1.create({getTime:()=>t,enemies:()=>enemies,damage:deal,vfx:host.vfx});
+  utility=window.EVOLVE_SURVIVAL_ULTIMATE_V1.create({cards:suite.cards,player,callbacks:{
+   onUltimate:({equipped})=>{const k=compat();const form=ultimateForms.select(k.main,k.mini);
+    ultimate={equipped,at:t,form:form.id,name:form.name};report.ultimate=ultimate}
+  }});
+ }
+ init();
+ function applyStats(){
+  if(!utility)return;
+  const b=utility.bonuses();
+  if(b.maxHpMultiplier!==previousMaxHP){
+   const old=player.maxHp,base=Math.max(1,old/previousMaxHP);
+   player.maxHp=Math.round(base*b.maxHpMultiplier);
+   player.hp=Math.min(player.maxHp,player.hp+Math.max(0,player.maxHp-old));
+   previousMaxHP=b.maxHpMultiplier;
+  }
+  if(b.movementMultiplier!==previousMove){
+   player.speed=Math.max(0,(player.speed/previousMove)*b.movementMultiplier);
+   previousMove=b.movementMultiplier;
+  }
+ }
+ // Existing 3-card/rarity/UI renderer remains in charge. Two new cards + one
+ // original organ card keep legacy progression reachable in first five stages.
+ const oldChoose=chooseLevelPicks;
+ const RARITY_ORDER=['common','rare','epic','legendary','mythic'];
+ let displayed=[];
+ const skillKo={rapid:'연사',multishot:'멀티샷',damage:'공격력',haste:'공격속도',pierce:'관통',bounce:'도탄',
+  targets:'전도 확장',death_burst:'사망 폭발',stun:'감전 마비',overload:'과부하',combo:'연속 베기',
+  area:'참격 범위',bleed:'출혈',armor_break:'방어 분쇄',mini_rapid:'미니 연사',
+  mini_multishot:'보조 멀티샷',weak_mark:'약점 표식',mini_bounce:'경량 도탄',
+  mini_targets:'미니 전도',mini_death_burst:'미니 폭발',slow:'전류 둔화',link_range:'전도 거리',
+  mini_cut:'보조 베기',mini_combo:'경량 연격',mini_bleed:'미세 출혈',push:'밀쳐내기',
+  magnet:'자석',heal:'즉시 회복',regen:'지속 재생',armor:'피해 감소',max_hp:'최대 체력',
+  move:'이동속도',dash:'대시 쿨타임 감소',xp_bonus:'경험치 증폭'};
+ chooseLevelPicks=function(...args){
+  // Reroll generations also protect non-pointer callers of card.apply().
+  const gp10OfferGeneration=(chooseLevelPicks.gp10OfferGeneration||0)+1;
+  chooseLevelPicks.gp10OfferGeneration=gp10OfferGeneration;
+  init();const legacy=oldChoose(...args);
+  const offered=suite.cards.offerThree();
+  const evolved=offered.find(c=>c.category==='ultimate');
+  displayed=offered.filter(c=>c.category!=='ultimate').slice(0,evolved?1:2);
+  if(evolved)displayed.unshift(evolved);
+  const newChoices=displayed.map(c=>{
+   const isUltimate=c.category==='ultimate';
+   const name=isUltimate?'궁극 진화':skillKo[c.skill]||c.skill;
+   const level=c.toSkillLevel||'-';
+   const rarityIndex=isUltimate?4:Math.max(0,RARITY_ORDER.indexOf(c.rarity));
+   const preview=gp10CardPreviewV667(c,suite.cards.read());
+   const desc=preview.progress+' · '+preview.value;
+   const card={id:'rw_'+c.offerId,group:c.category==='utility'?'legs':'gun',row:0,
+     name:[name,name],lines:()=>[desc],label:[name,name]};
+   let gp10Applied=false;
+   return {kind:card.id,card,tier:rarityIndex,title:()=>name,apply:()=>{
+    if(chooseLevelPicks.gp10OfferGeneration!==gp10OfferGeneration||!displayed.some(o=>o.offerId===c.offerId))throw Error('Selected card not displayed');
+    if(gp10Applied)throw Error('Card already applied');
+    const result=utility.takeCard(c.offerId,displayed);gp10Applied=true;applyStats();
+    report.events.push({t:+t.toFixed(2),category:c.category,skill:c.skill,rarity:c.rarity,result});
+    return result;
+   }};
+  });
+  // Preserve at least one organ/body upgrade card from the existing system.
+  // V656: the legacy ARM/GUN/BLADE line must not coexist as a third weapon.
+  // Only the rework 'main' slot upgrades that weapon; retain one old non-arm
+  // body/organ card so prior organ skills and survival progression remain available.
+  const isBody=x=>!!x?.card&&x.card.organ!=='arm'&&x.card.group!=='gun'&&x.card.group!=='blade'&&x.card.group!=='bare';
+  let original=legacy.find(x=>isBody(x)&&(x.card.learn||x.card.organ))||
+    legacy.find(x=>isBody(x)&&x.card.group==='legs')||legacy.find(isBody);
+  if(!original){
+   const fallback=upgradePoolV593().filter(c=>c.organ!=='arm'&&c.group!=='gun'&&c.group!=='blade'&&c.group!=='bare');
+   if(fallback.length){const c=fallback[Math.floor(Math.random()*fallback.length)],tier=upgradeRollV593();
+    original={kind:c.id,card:c,tier,title:()=>upgradeTextV593(...c.name),apply:()=>upgradeApplyV593(c,tier)};
+   }
+  }
+  const cards=original?[...newChoices,original]:newChoices;
+  return cards.slice(0,3);
+ };
+ // V647 developer-only card UI adapter: older mutation renderer does not
+ // recognize "rw_*" cards and otherwise shows one-star progress, empty stats,
+ // generic mutation signaling, and no rarity grade or true fusion cinematic.
+ const prevRenderLevelChoicesV647=renderLevelChoices;
+ const gradeLabelsV647={common:'일반',rare:'희귀',epic:'영웅',legendary:'전설',mythic:'신화'};
+ const gradeColorsV647={common:'#9ba7b0',rare:'#5fbaff',epic:'#bd7aff',legendary:'#ffd071',mythic:'#ff809f'};
+  // V655: rw_* offers are NOT UPGRADE_CARDS_V593 entries: the skin atlas loop cannot
+  // resolve their row and leaves their image/frame/icon canvases empty.
+  // Reuse only shipped, hashed, verified existing game art (no new image files).
+  const reworkArtV655=Object.freeze({
+   magnet:'pickups/capsule_vortex',heal:'icons/health',regen:'icons/health',
+   max_hp:'icons/health',armor:'icons/shield',move:'ui/card_haste',
+   dash:'ui/card_haste',xp_bonus:'icons/knowledge',
+   rapid:'ui/card_haste',mini_rapid:'ui/card_haste',haste:'ui/card_haste',
+   multishot:'ui/card_arm',mini_multishot:'ui/card_arm',
+   damage:'icons/target',weak_mark:'icons/target',
+   pierce:'vfx/arm_projectile',bounce:'vfx/arm_orb',mini_bounce:'vfx/arm_orb',
+   targets:'vfx/arm_beam',mini_targets:'vfx/arm_beam',
+   link_range:'vfx/arm_beam',slow:'vfx/arm_beam',stun:'vfx/arm_beam',
+   death_burst:'vfx/core_blast',mini_death_burst:'vfx/core_blast',
+   overload:'vfx/arm_impact',combo:'ui/card_arm',mini_combo:'ui/card_arm',
+   area:'vfx/tail_slash',bleed:'vfx/tail_slash',mini_bleed:'vfx/tail_slash',
+   armor_break:'icons/shield',mini_cut:'vfx/tail_slash',push:'vfx/arm_impact'
+  });
+  const reworkFallbackV655=ASSET_SRC['icons/knowledge'];
+  function reworkImageV655(key,alt){
+   const pic=document.createElement('img');pic.className='rwSkillArtV655';pic.alt=alt;
+   pic.loading='eager';pic.decoding='async';pic.src=ASSET_SRC[key]||reworkFallbackV655;
+   pic.onerror=function(){if(this.src!==new URL(reworkFallbackV655,document.baseURI).href){this.src=reworkFallbackV655;}else{this.hidden=true;this.parentElement?.classList.add('rwArtFallbackV655');}};
+   return pic;
+  }
+  function reworkPaintV655(button,offer,tier,name){
+   const key=offer.category==='ultimate'?'vfx/core_blast':reworkArtV655[offer.skill]||
+      (offer.category==='utility'?'icons/knowledge':'ui/card_arm');
+   const art=button.querySelector('.upgradeArtV593');
+   if(art){art.replaceChildren(reworkImageV655(key,name));art.classList.add('rwArtContainerV655');}
+   const part=button.querySelector('.upgradePartV593');
+   const icon=part?.querySelector('canvas');
+   if(icon)icon.replaceWith(reworkImageV655(key,name+' 아이콘'));
+   const frame=button.querySelector('.upgradeFrameV594');
+   if(frame&&upgradeSkinV594.ready){try{skinPaintCanvasV594(frame,skinFrameV594(tier));}catch(_){frame.style.display='none';}}
+   else if(frame)frame.style.display='none';
+  }
+  if(!document.getElementById('rwSkillArtStyleV655')){
+   const style=document.createElement('style');style.id='rwSkillArtStyleV655';
+   style.textContent='#cards .choiceStars{display:none!important}' +
+    '.upgradeArtV593.rwArtContainerV655{display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:62px}' +
+    '.upgradeArtV593 .rwSkillArtV655{display:block;width:78%;height:88%;max-height:135px;object-fit:contain;filter:drop-shadow(0 0 7px var(--rarity,#9ba7b0))}' +
+    '.upgradePartV593 .rwSkillArtV655{display:inline-block;width:25px;height:25px;object-fit:contain;vertical-align:middle;margin-right:5px}' +
+    '.rwArtFallbackV655:after{content:"✦";display:block;color:var(--rarity,#9ba7b0);font-size:30px;text-align:center}';
+   document.head.appendChild(style);
+  }
+ function gradeValueV647(v){
+  if(!v||!Number.isFinite(Number(v.amount)))return '융합 스킬';
+  const a=Number(v.amount),u=v.unit||'';
+  if(['percent','followupDamageRetention','extraShotRetention','linkDistanceBonus','maxHPHealed','maxHPper10s'].includes(u)){
+   const p=+(a*100).toFixed(1);return (p>0?'+':'')+p+'%'+(u==='maxHPper10s'?' / 10초':'');
+  }
+  if(u==='durationSeconds')return a.toFixed(2)+'초';
+  return (a>0?'+':'')+a+(u==='worldDistance'||u==='range'?' 거리':'');
+ }
+ // GP10 V667: show *weapon level* (main 7/mini 5) separately from
+ // the offered *skill level* (always max 5). Text-only, no stars/badges.
+ function gp10CardPreviewV667(offer,readState){
+  if(offer.category==='ultimate')return {progress:'주무기 Lv.7/7 + 보조무기 Lv.5/5',value:'궁극 진화'};
+  const skillLevel=Math.max(1,Math.min(5,Math.trunc(Number(offer.toSkillLevel)||1)));
+  if(offer.category==='utility'){
+   const effect=offer.value;
+   let value=gradeValueV647(effect);
+   if(effect.invulnerableSeconds)value+=' · '+effect.invulnerableSeconds+'초 무적';
+   if(effect.shieldHits)value+=' · '+(effect.invulnerableSeconds?'종료 후 ':'')+'보호막 '+effect.shieldHits+'회';
+   return {progress:'코어 스킬 Lv.'+skillLevel+'/5',value};
+  }
+  const slot=offer.category==='mini'?'mini':'main';
+  const maxLevel=slot==='main'?7:5;
+  const current=Number(readState?.growth?.slots?.[slot]?.level);
+  const nextLevel=Math.min(maxLevel,Math.max(1,(Number.isFinite(current)?Math.trunc(current):0)+1));
+  const slotName=slot==='main'?'주무기':'보조무기';
+  return {progress:slotName+' Lv.'+nextLevel+'/'+maxLevel+' · 스킬 Lv.'+skillLevel+'/5',value:gradeValueV647(offer.value)};
+ }
+ // GP10-050: only rw_* cards get the compact mobile presentation.
+ // Leave ordinary organ/gene cards, original art and rarity text untouched.
+ if(typeof document!=='undefined'&&!document.getElementById('gp10CardStyleV667')){
+  const st=document.createElement('style');st.id='gp10CardStyleV667';
+  st.textContent=`
+   #cards button.card[data-gp10-role]{min-width:0;touch-action:manipulation}
+   #cards button.card[data-gp10-role] .upgradeStatsV593{
+    min-width:0;width:100%;display:flex;flex-direction:column;gap:3px;
+    line-height:1.3;align-items:stretch;text-align:left;overflow:visible
+   }
+   #cards button.card[data-gp10-role] .gp10ProgressLineV667{
+    display:block;max-width:100%;font-size:clamp(8px,2.35vw,11px);
+    font-weight:850;line-height:1.35;letter-spacing:-.025em;
+    white-space:normal;word-break:keep-all;overflow-wrap:anywhere
+   }
+   #cards button.card[data-gp10-role] .gp10BonusLineV667{
+    display:block;max-width:100%;font-size:clamp(9px,2.6vw,12px);
+    font-weight:900;line-height:1.35;white-space:normal;overflow-wrap:anywhere
+   }
+   #cards button.card[data-gp10-role] .upgradeNameV593{
+    min-width:0;max-width:100%;white-space:normal;word-break:keep-all;overflow-wrap:anywhere
+   }
+   #cards button.card[data-gp10-role]:focus-visible{
+    outline:2px solid #f6cf84;outline-offset:-2px
+   }
+   @media(max-width:380px){
+    #cards button.card[data-gp10-role] .upgradeStatsV593{gap:2px}
+    #cards button.card[data-gp10-role] .gp10ProgressLineV667{font-size:8px;letter-spacing:-.04em}
+   }
+  `;
+  (document.head||document.documentElement).appendChild(st);
+ }
+ renderLevelChoices=function(...args){
+  // Each reroll/refresh invalidates handlers retained from the last offer.
+  const gp10OfferEpoch=(renderLevelChoices.gp10OfferEpoch||0)+1;
+  renderLevelChoices.gp10OfferEpoch=gp10OfferEpoch;
+  const result=prevRenderLevelChoicesV647(...args);
+  // Only modify the two NEW developer cards. Original organ/gene cards stay
+  // pixel-for-pixel and behaviorally on the existing native renderer.
+  const buttons=Array.from(document.querySelectorAll('#cards button.card'));
+  for(const c of displayed){
+   const b=buttons.find(x=>x.dataset.kind==='rw_'+c.offerId);
+   if(!b)continue;
+   const isUltimate=c.category==='ultimate';
+   const label=isUltimate?'궁극 진화':skillKo[c.skill]||c.skill;
+   const grade=isUltimate?'mythic':c.rarity||'common';
+   const slot=c.category==='main'?'주무기':c.category==='mini'?'보조무기':c.category==='utility'?'공용':'궁극';
+   const color=gradeColorsV647[grade]||gradeColorsV647.common;
+   b.dataset.grade=grade;b.dataset.rework='true';b.dataset.gp10Role=c.category;b.style.borderColor=color;
+   reworkPaintV655(b,c,isUltimate?4:Math.max(0,RARITY_ORDER.indexOf(grade)),label);
+   const meta=b.querySelector('.upgradeRarityV593')||b.querySelector('.cardMeta');
+   if(meta)meta.textContent=gradeLabelsV647[grade]||'일반';
+   const preview=gp10CardPreviewV667(c,suite.cards.read());
+   // V593 is the actual live card: show progression ONCE in its stats.
+   // The older .cardLevel fallback is kept only for legacy layouts.
+   const v593=b.querySelector('.upgradeStatsV593');
+   const current=b.querySelector('.cardLevel');
+   if(current){
+    current.hidden=!!v593;
+    current.textContent=v593?'':preview.progress;
+    if(!isUltimate)current.dataset.skillLevel=String(Math.max(1,Math.min(5,Number(c.toSkillLevel)||1)));
+   }
+   const statsText=preview.progress+' · '+preview.value;
+   if(v593){
+    v593.textContent='';
+    // Short separate lines prevent weapon/skill level truncation on phones.
+    const parts=isUltimate?preview.progress.split(' + '):preview.progress.split(' · ');
+    for(const piece of parts){
+     const row=document.createElement('div');row.className='gp10ProgressLineV667';row.textContent=piece;v593.appendChild(row);
+    }
+    if(!isUltimate){
+     const bonus=document.createElement('div');bonus.className='gp10BonusLineV667';bonus.textContent=preview.value;v593.appendChild(bonus);
+    }
+    // Keep existing rarity text; never generate stars/survival badge.
+   }
+   const legacyStat=b.querySelector('.statBlock');if(legacyStat){legacyStat.textContent=statsText;legacyStat.style.color=color;}
+   const partWrap=b.querySelector('.upgradePartV593');
+   const part=partWrap?.querySelector?.('span')||partWrap;
+   const partName=c.category==='main'?'주무기':c.category==='mini'?'보조무기':isUltimate?'궁극 진화':'공용';
+   // V594 cards already have an original-art icon and a role in the first stats
+   // line. Remove only the redundant footer label; retain the shipped icon.
+   if(part)part.textContent=part!==partWrap&&partWrap?.querySelector?.('img')?'':partName;
+   b.setAttribute('aria-label',(gradeLabelsV647[grade]||'일반')+' '+label+' '+(isUltimate?preview.progress:statsText));
+   if(isUltimate)b.classList.add('evoReadyCard');
+   // The legacy onclick builds its cinematic from state['rw_*'] (always 0).
+   // Reuse the existing game/audio/XP helpers while selecting only real
+   // offers; true ultimate uses the existing native "fusion" presentation.
+   let gp10Selecting=false;
+   b.onclick=()=>{
+    if(gp10Selecting||renderLevelChoices.gp10OfferEpoch!==gp10OfferEpoch||!choosing||!choiceInputReady())return;
+    const offerId=c.offerId;
+    if(!displayed.some(x=>x.offerId===offerId))return;
+    const pick={kind:'rw_'+offerId,category:c.category,skill:c.skill,rarity:grade};
+    const target=Array.from(document.querySelectorAll('#cards button.card')).some(x=>x===b);
+    if(!target)return;
+    // Guard the whole synchronous apply path against rapid double taps.
+    gp10Selecting=true;
+    let success;
+    try{success=utility.takeCard(offerId,displayed);}catch(err){gp10Selecting=false;throw err;}
+    syncMainDisplayV656();applyStats();report.events.push({t:+t.toFixed(2),category:c.category,skill:c.skill,rarity:c.rarity,result:success});
+    discover((isUltimate?'evo:':'mutation:')+pick.kind);
+    $('levelOverlay').style.display='none';updateHUD(true);audioCue('evolve');hapticCue('evolve');
+    if(isUltimate){
+     // Preserve the original callback's form choice, then show actual fusion.
+     showEvolutionCinematic('core',report.ultimate?.name||'궁극 진화','MAIN 7 · MINI 5','fusion');
+    }else showEvolutionCinematic(c.category==='utility'?'core':'arm',label.toUpperCase(),slot+' · '+gradeLabelsV647[grade]+' · Lv.'+c.toSkillLevel,'mutation');
+    choosing=false;combatGrace(.48);addXP(0);
+   };
+  }
+  return result;
+ };
+ // The original draw-side renderer already passes a side; shrink mini weapon
+ // without recomputing user-provided image pixels or changing save data.
+ const oldArmSprite=armItemSpriteV589;
+ armItemSpriteV589=function(g,mode,side,p,angle,scale=1,alpha=1,facing=1){
+  return oldArmSprite(g,mode,side,p,angle,side?scale*.60:scale,alpha,facing);
+ };
+ // Original cannon and original dual electric must not fire in parallel with
+ // the new dev kernel. The state mutation is limited to this one call frame.
+ const prevElectricActive=window.__EVOLVE_ELECTRIC_GUN_ACTIVE_V708__;
+ const prevElectricDual=window.__EVOLVE_ELECTRIC_GUN_DUAL_V709__;
+ if(prevElectricActive)window.__EVOLVE_ELECTRIC_GUN_ACTIVE_V708__=()=>false;
+ if(prevElectricDual)window.__EVOLVE_ELECTRIC_GUN_DUAL_V709__=()=>false;
+ const oldFire=firePlayer;
+ firePlayer=function(dt){
+  if(!running||ended||choosing||rewardChoosing||paused)return oldFire(dt);
+  const arm=state.arm,step=Math.max(0,Math.min(.25,dt));
+  weaponMotionStepV690(step);
+  try{state.arm=0;oldFire(dt)}finally{state.arm=arm}
+  init();safe(()=>suite.step(step));
+ };
+ // Independent visible arcs: separate traces for main and mini electric guns.
+ // Effects are time-capped, never drive damage/XP and use world camera offset.
+ const oldDraw=draw;
+ draw=function(...args){
+  const result=oldDraw(...args);
+  for(let i=arcVisuals.length-1;i>=0;i--)if(arcVisuals[i].until<=t)arcVisuals.splice(i,1);
+  if(typeof ctx==='undefined')return result;
+  // New V647 gun projectiles live in suite.gun, NOT in the legacy bullets array.
+  // The legacy gun is disabled while this dev bridge is active, so failing to
+  // paint these projectiles makes real gun damage visually invisible.
+  // Batch by arm (two canvas strokes per arm) to keep large hordes GPU-friendly.
+  const shots=suite?.gun?.projectiles?.()||[];
+  ctx.save();ctx.translate(-cameraLeft(),-cameraTop());ctx.globalCompositeOperation='lighter';
+  if(shots.length){
+   const view=cameraRect(48);
+   ctx.lineCap='round';
+   for(const slot of ['main','mini']){
+    let count=0;
+    ctx.beginPath();
+    for(const b of shots){
+     if(b.dead||b.slot!==slot||b.life<=0||b.x<view.l||b.x>view.r||b.y<view.t||b.y>view.b)continue;
+     const norm=Math.hypot(b.vx,b.vy)||1,ux=b.vx/norm,uy=b.vy/norm;
+     const len=slot==='mini'?10:17;
+     ctx.moveTo(b.x-ux*len,b.y-uy*len);ctx.lineTo(b.x+ux*3,b.y+uy*3);
+     count++;
+    }
+    if(count){
+     const color=slot==='mini'?'#8ae6ff':'#ffbe61';
+     ctx.strokeStyle=color;ctx.lineWidth=slot==='mini'?3.1:5.4;
+     ctx.shadowColor=color;ctx.shadowBlur=slot==='mini'?7:10;
+     ctx.globalAlpha=.52;ctx.stroke();
+     ctx.shadowBlur=0;ctx.lineWidth=slot==='mini'?1.45:2.5;
+     ctx.strokeStyle='#fff5d8';ctx.globalAlpha=.96;ctx.stroke();
+    }
+   }
+  }
+  // GP09-080: only paint on-screen, live arc visuals. Attack/target chains unchanged.
+  // A line crossing the viewport must still render, even if both endpoints lie outside.
+  const arcView=cameraRect(24);
+  // GP09: bound decorative arcs in large swarms; damage/chain events are untouched.
+  for(const arc of arcVisuals.slice(-(enemies.length>180?12:28))){
+   if(arc.until<=t)continue;
+   if((arc.from.x<arcView.l&&arc.to.x<arcView.l)||
+      (arc.from.x>arcView.r&&arc.to.x>arcView.r)||
+      (arc.from.y<arcView.t&&arc.to.y<arcView.t)||
+      (arc.from.y>arcView.b&&arc.to.y>arcView.b))continue;
+   const alpha=Math.max(0,Math.min(1,(arc.until-t)/.17));
+   const dx=arc.to.x-arc.from.x,dy=arc.to.y-arc.from.y;
+   const ll=Math.max(1,Math.hypot(dx,dy)),nx=-dy/ll,ny=dx/ll;
+   const quiet=feedbackCfg().reducedMotion;
+   ctx.globalAlpha=alpha*.88;ctx.strokeStyle=arc.mini?'#a0e7ff':'#6ddcff';
+   ctx.lineWidth=arc.mini?1.4:2.5;ctx.shadowColor='#80ddff';ctx.shadowBlur=quiet?0:(arc.mini?4:8);
+   ctx.beginPath();ctx.moveTo(arc.from.x,arc.from.y);
+   for(let k=1;k<=3;k++){
+    const u=k/4,offset=quiet?0:(k%2?1:-1)*(arc.mini?2.2:4.6);
+    ctx.lineTo(arc.from.x+dx*u+nx*offset,arc.from.y+dy*u+ny*offset);
+   }
+   ctx.lineTo(arc.to.x,arc.to.y);ctx.stroke();
+  }
+  ctx.restore();return result;
+ };
+ const oldStab=playerStabV586;
+ playerStabV586=function(...args){return report.active?false:oldStab(...args)};
+ const oldPickup=effectivePickup;
+ effectivePickup=function(){return oldPickup()*(utility?.bonuses().magnetRadiusMultiplier||1)};
+ const oldPlayerDamage=playerDamage;
+ playerDamage=function(dmg){
+  if(dmg>0&&!ended&&player.inv<=0&&(!TEST_MANUAL_MODE_V458||damageTestV489)){
+   const blocked=utility?.blockHit();
+   if(blocked==='invulnerable')return;
+   if(blocked==='shield')return oldPlayerDamage(0);
+  }
+  return oldPlayerDamage(dmg*(1-(utility?.bonuses().armorReduction||0)));
+ };
+ const oldDash=dash;
+ dash=function(...args){const before=dashReady,r=oldDash(...args);if(before<=0&&dashReady>0)dashReady*=utility?.bonuses().dashCooldownMultiplier||1;return r};
+ const oldUpdate=update;
+ update=function(dt){
+  const before=t,result=oldUpdate(dt);
+  if(running&&!ended&&t>before)safe(()=>utility?.step(Math.min(.25,t-before)));
+  return result;
+ };
+ const oldReset=reset;
+ reset=function(...args){
+  // The legacy reset itself displays the first level-up cards. Invalidate the
+  // prior run BEFORE it renders, or those cards belong to a discarded suite.
+  suite=null;utility=null;ultimateForms=null;sig='';ultimate=null;report.ultimate=null;arcVisuals.length=0;weaponMotionResetV690();
+  report.events=[];report.effects=0;
+  const r=oldReset(...args);init();return r;
+ };
+ // Called exclusively from the exact XP-orb collision site patched by the
+ // guarded patcher; explosions and kill callbacks never invoke this function.
+ report.onRealXPPickup=value=>utility?utility.onXPPickedUp(value):value;
+ report.isCoreInvulnerable=()=>utility?.isInvulnerable()===true;
+ report.active=true;
+ report.readDetails=()=>({weapons:suite?.read(),survival:utility?.snapshot(),ultimate:ultimateForms?.read(),equipment:compat()});
+})();
+
+// GP04 30% — QA-only readout for 1-5 stage difficulty and performance observations.
+// GP04 BEGIN
+// GP04 40% — cumulative XP pickup accounting, QA-only. Does not change XP awards or drops.
+// V665: automatic, opt-out read-only QA snapshots in this DEVELOPMENT build.
+const GP04_QA_ENABLED_V661=new URLSearchParams(location.search).get('evolveQA')!=='0';
+const GP04_XP_LEDGER_KEYS_V661=['spawned','collected','expired','capped'];
+function gp04NewXPLedgerV661(){return {xp:{spawned:0,collected:0,expired:0,capped:0},orbs:{spawned:0,collected:0,expired:0,capped:0}};}
+let gp04XPLedgerV661={total:gp04NewXPLedgerV661(),first180s:gp04NewXPLedgerV661(),after180s:gp04NewXPLedgerV661()};
+function gp04XPResetLedgerV661(){gp04XPLedgerV661={total:gp04NewXPLedgerV661(),first180s:gp04NewXPLedgerV661(),after180s:gp04NewXPLedgerV661()};}
+function gp04XPRecordV661(kind,amount){
+ if(!GP04_QA_ENABLED_V661||!GP04_XP_LEDGER_KEYS_V661.includes(kind))return;
+ const xp=Number(amount)||0;if(!Number.isFinite(xp)||xp<=0)return;
+ for(const bucket of [gp04XPLedgerV661.total,t<180?gp04XPLedgerV661.first180s:gp04XPLedgerV661.after180s]){
+  bucket.xp[kind]+=xp;bucket.orbs[kind]++;
+ }
+}
+function gp04XPReadLedgerV661(){
+ const ledger=structuredClone(gp04XPLedgerV661),xp=ledger.total.xp;
+ return {...ledger,
+  pickupFractionOfSpawned:xp.spawned?+(xp.collected/xp.spawned).toFixed(4):null,
+  expiredFractionOfSpawned:xp.spawned?+(xp.expired/xp.spawned).toFixed(4):null,
+  accountedXP:xp.collected+xp.expired+xp.capped,
+  outstandingXP:xp.spawned-xp.collected-xp.expired-xp.capped,
+  roundingRemainderXP:+xpDropFractionV415.toFixed(4),
+  warning:'Time buckets record when actions occur, not the lifetime cohort. QA-only; reset clears this ledger.'};
+}
+function gp04QAGrowthV661(){
+ // Read only the already-installed V659 weapon/skill card state. No rolls or upgrades.
+ let read=null;
+ try{read=window.__EVOLVE_REWORK_INTEGRATION_V2__?.readDetails?.()}catch(_){return {available:false,error:'growth readout unavailable'};}
+ const progress=read?.weapons?.weapons?.progress,slots=progress?.growth?.slots;
+ if(!slots)return {available:false};
+ const compact=(slot,cap)=>{
+  const w=slots[slot];if(!w)return null;
+  const skills=Object.values(w.skills||{});
+  return {type:w.type||null,level:w.level||0,cap,skillRanks:skills.reduce((n,x)=>n+(x.level||0),0),
+   maxedSkillCount:skills.filter(x=>(x.level||0)>=5).length};
+ };
+ return {available:true,main:compact('main',7),mini:compact('mini',5),
+  cardPicks:progress.selectedCards||0,ultimateEligible:!!progress.growth?.ultimate?.eligible,
+  ultimateChosen:!!progress.growth?.ultimate?.chosen};
+}
+function gp04QASnapshotV661(){
+ const spec=stageSpecV526(meta.stage||1);
+ let normal=0,wave=0,elite=0,final=0,optional=0;
+ for(const e of enemies){
+  if(!e||e.dead)continue;
+  if(e.finalBoss){final++;continue;}
+  if(e.elite||e.midBoss){elite++;continue;}
+  if(e.waveId){wave++;continue;}
+  if(e.worldSiteId||e.worldHotspot||e.zoneElite){optional++;continue;}
+  normal++;
+ }
+ let xpOrbs=0,xpOnGround=0,xpFar=0,groundXP=0;
+ for(const d of drops){
+  if(!d||d.dead||d.life<=0||d.previewXPV448||!(d.xp>0))continue;
+  xpOrbs++;groundXP+=d.xp;
+  if(Math.abs(player.x-d.x)>W*1.25||Math.abs(player.y-d.y)>H*1.15)xpFar++;
+  else xpOnGround++;
+ }
+ const ordinaryTarget=gp01OrdinaryStageTargetV658(meta.stage||1),ordinaryUsed=gp01OrdinaryBeatCountsV658.reduce((a,b)=>a+b,0);
+ return {
+  stage:meta.stage||1,seconds:+t.toFixed(2),running:!!running,paused:!!paused,choosing:!!choosing,ended:!!ended,
+  level:player.level,xp:Math.round((player.xp||0)*100)/100,xpNeed:player.xpNeed,
+  growth:gp04QAGrowthV661(),
+  hp:Math.round((player.hp||0)*10)/10,maxHp:Math.round((player.maxHp||0)*10)/10,
+  kills,spawn:{ordinaryTarget,ordinaryUsed,assaultBirths:stageFlowV526.assaultBirths||0,remaining:Math.max(0,ordinaryTarget-ordinaryUsed),aliveOrdinary:normal,aliveWave:wave,aliveMajor:elite,aliveFinal:final,aliveOptional:optional},
+  experience:{activeOrbs:xpOrbs,nearbyOrbs:xpOnGround,offscreenOrbs:xpFar,uncollectedXP:groundXP,pickupRadius:effectivePickup(),ledger:gp04XPReadLedgerV661()},
+  visuals:{legacyProjectiles:bullets.length,enemyProjectiles:eBullets.length,particles:particles.length,telegraphs:telegraphs.length},
+  performance:{emaFrameMs:+frameEMA.toFixed(2),estimatedFps:Math.round(1000/Math.max(1,frameEMA)),mode:perfMode},
+  encounter:{midAt:spec.midAt,warningAt:spec.warningAt,finalAt:spec.finalAt,boss:!!spec.boss,
+   finalKind:spec.boss?(spec.bossKind||'titan'):(spec.special?'elite-swarm':'survival'),
+   nextDeadlineSeconds:Math.max(0,+(spec.finalAt-t).toFixed(2)),
+   warningWindow:spec.warningAt!=null&&t>=spec.warningAt&&t<spec.finalAt,
+   midSpawned:!!stageFlowV526.midSpawned,midAlive:enemies.some(e=>e&&!e.dead&&(e.stageMidV526||e.midBoss)),
+   // GP05-60: QA-only midboss HP readout. No actual combat or reward code touched.
+   midUnits:enemies.filter(e=>e&&!e.dead&&(e.stageMidV526||e.midBoss)).slice(0,12).map(e=>({
+    type:e.type||'',name:e.bossName||e.eliteName||'',hp:Math.max(0,Math.round(e.hp||0)),
+    maxHp:Math.max(0,Math.round(e.maxHp||0)),isStageMid:!!e.stageMidV526
+   })),
+   finalSpawned:!!nextBoss,preludeBlocksOrdinary:gp01PreludeActive(),
+   finalUnitsSpawned:stageFlowV526.g01FinalTotal||0,finalUnitsKilled:stageFlowV526.g01FinalKills||0,
+   finalAlive:enemies.filter(e=>e&&!e.dead&&(e.finalBoss||e.g01FinalUnit)).map(e=>({type:e.type,name:e.bossName||e.eliteName||'',hp:Math.max(0,Math.round(e.hp||0)),maxHp:Math.max(0,Math.round(e.maxHp||0)),phase:e.encounterPhaseV526||0}))},
+  damageByType:{...runDamageDetailR19}
+ };
+}
+if(new URLSearchParams(location.search).get('evolveQA')==='1'){
+ const samples=[];
+ window.__EVOLVE_GP04_QA_V661__={
+  version:'GP04-60-encounter-readout',
+  schedule:[30,60,150,300,450,600,750,840,897,900],
+  snapshot:()=>gp04QASnapshotV661(),
+  capture:()=>{const item=gp04QASnapshotV661();samples.push(item);if(samples.length>120)samples.shift();return item;},
+  results:()=>samples.map(x=>structuredClone(x)),
+  exportJSON:()=>JSON.stringify({version:'GP04-60-encounter-readout',ledger:gp04XPReadLedgerV661(),samples},null,2),
+  resetSamples:()=>{samples.length=0;}
+ };
+}
+// GP04 END
+
+// GP05 / V662 — early-game telemetry; entirely QA-only, never changes gameplay.
+if(GP04_QA_ENABLED_V661){
+ (function(){
+  'use strict';
+  const PERIOD_GAME_SECONDS=5,MAX_SAMPLES_PER_RUN=180,MAX_RUNS=8;
+  const sessions=[];
+  let current=null,lastSampleGameSeconds=null,lastBucket=-1,recording=true,errors=0,gp07SeenSeqV664=0;
+
+  // GP06 EVENT BEGIN - QA-only; this wrapper is installed ONLY with ?evolveQA=1.
+  // Defeat event is emitted from the REAL stage-mid killEnemy callback, not by
+  // inferring a kill from the absence of an enemy in a later 5s snapshot.
+  const gp06PrevKillEnemyV663=killEnemy;
+  const gp06PrevPlayerDamageV663=playerDamage;
+  function gp06SaveMidEventV663(data){
+    if(current&&current.stage===(meta.stage||1)&&current.events&&current.events.length<1024)
+      current.events.push(data);
+  }
+  killEnemy=function(e){
+    const wasStageMid=!!(e&&!e.dead&&e.stageMidV526);
+    const wasStage=meta.stage||1;
+    const dropsBefore=wasStageMid?relicDrops.length:0;
+    const out=gp06PrevKillEnemyV663(e);
+    if(wasStageMid&&e.dead&&wasStage===(meta.stage||1)&&Number.isFinite(t)){
+      gp06SaveMidEventV663({kind:'stage_mid_killed',stage:wasStage,seconds:+t.toFixed(3),
+        hpAfter:Number.isFinite(player.hp)?+player.hp.toFixed(2):null,
+        relicDropsCreated:Math.max(0,relicDrops.length-dropsBefore),
+        note:'Actual engine killEnemy callback. Drop creation is NOT reward collection.'});
+    }
+    return out;
+  };
+  playerDamage=function(damage){
+    const hpBefore=player.hp,shieldBefore=player.shieldHP||0;
+    const out=gp06PrevPlayerDamageV663(damage);
+    const midTime=stageSpecV526(meta.stage||1).midAt;
+    if(Number.isFinite(midTime)&&Number.isFinite(t)&&t>=midTime-30&&t<=midTime+150){
+      const hpLost=Number.isFinite(hpBefore)&&Number.isFinite(player.hp)?Math.max(0,hpBefore-player.hp):0;
+      const shieldLost=Number.isFinite(shieldBefore)&&Number.isFinite(player.shieldHP)?Math.max(0,shieldBefore-player.shieldHP):0;
+      if(hpLost>0||shieldLost>0)gp06SaveMidEventV663({kind:'player_hit',stage:meta.stage||1,
+        seconds:+t.toFixed(3),hpLost:+hpLost.toFixed(3),shieldLost:+shieldLost.toFixed(3)});
+    }
+    return out;
+  };
+
+  // GP06 FINAL EVENT BEGIN - QA-only, engine callbacks; no gameplay edits.
+  const gp06PrevFinalKillV663=killEnemy;
+  killEnemy=function(e){
+    const stage=meta.stage||1;
+    const wasAlive=!!(e&&!e.dead);
+    const wasGroup=!!(wasAlive&&e.g01FinalUnit);
+    const wasTitan=!!(wasAlive&&e.finalBoss&&!wasGroup);
+    const phase=wasTitan?(e.encounterPhaseV526||0):0;
+    const out=gp06PrevFinalKillV663(e);
+    if(wasGroup&&e.dead&&Number.isFinite(t)&&stage===(meta.stage||1)){
+      gp06SaveMidEventV663({kind:'final_unit_killed',stage,seconds:+t.toFixed(3),
+        finalUnitsKilled:stageFlowV526.g01FinalKills||0,finalUnitsSpawned:stageFlowV526.g01FinalTotal||0,
+        stageFlowResult:stageFlowV526.result||null});
+    }else if(wasTitan&&e.dead&&Number.isFinite(t)&&stage===(meta.stage||1)){
+      // Some TITAN phases are repelled (not killed); preserve the actual phase result.
+      gp06SaveMidEventV663({kind:'titan_phase_resolved',stage,seconds:+t.toFixed(3),phase,
+        stageFlowResult:stageFlowV526.result||null});
+    }
+    return out;
+  };
+  const gp06PrevWinV663=win,gp06PrevLoseV663=lose;
+  win=function(...args){
+    const before=!!ended,stage=meta.stage||1;
+    const out=gp06PrevWinV663(...args);
+    if(!before&&ended&&stage===(meta.stage||1)&&Number.isFinite(t))
+      gp06SaveMidEventV663({kind:'stage_result',stage,seconds:+t.toFixed(3),result:'win',
+        stageFlowResult:stageFlowV526.result||null});
+    return out;
+  };
+  lose=function(...args){
+    const before=!!ended,stage=meta.stage||1;
+    const out=gp06PrevLoseV663(...args);
+    if(!before&&ended&&stage===(meta.stage||1)&&Number.isFinite(t))
+      gp06SaveMidEventV663({kind:'stage_result',stage,seconds:+t.toFixed(3),result:'loss',
+        stageFlowResult:stageFlowV526.result||null});
+    return out;
+  };
+  // GP06 FINAL EVENT END
+  // GP06 EVENT END
+
+  function clone(x){return JSON.parse(JSON.stringify(x));}
+  function snapshot(){
+   if(!running||!Number.isFinite(t)||t<0||ended||paused||choosing||rewardChoosing)return null;
+   const stage=Number(meta.stage)||1;
+   if(stage<1||stage>99)return null;
+   if(!current||current.stage!==stage||(lastSampleGameSeconds!==null&&t+0.1<lastSampleGameSeconds)){
+    current={stage,startedAtISO:new Date().toISOString(),samples:[],events:[]};
+    gp07SeenSeqV664=gp07MomentumV664.qaSeq; // prevent same-stage prior-run QA events from leaking
+    sessions.push(current);if(sessions.length>MAX_RUNS)sessions.shift();
+    lastBucket=-1;
+   }
+   const bucket=Math.floor(t/PERIOD_GAME_SECONDS);
+   if(bucket===lastBucket)return null;
+   const s=gp04QASnapshotV661();
+   const momentum=gp07MomentumV664;
+   s.gp07Momentum={stage:momentum.stage,shown:momentum.shown,lastTier:momentum.lastTier,
+     lastQueuedAt:momentum.lastDisplayAt>=0?+momentum.lastDisplayAt.toFixed(3):null,
+     queueLimit:64,visualVisibilityVerified:false};
+   if(Array.isArray(current.events)){
+     for(const ev of momentum.qaEvents){
+       if(ev.seq>gp07SeenSeqV664&&ev.stage===stage&&current.events.length<1024)
+         current.events.push({...ev});
+     }
+   }
+   gp07SeenSeqV664=momentum.qaSeq;
+   current.samples.push(s);
+   if(current.samples.length>MAX_SAMPLES_PER_RUN)current.samples.shift();
+   lastSampleGameSeconds=t;lastBucket=bucket;
+   window.__EVOLVE_AUTO_RECORD_V665__?.schedule();
+   return s;
+  }
+  function tick(){
+   if(!recording)return null;
+   try{return snapshot();}catch(e){errors++;return null;}
+  }
+  function exportData(){return {
+   schema:'EVOLVE-GP05-EARLY-v1',qaOnly:true,periodGameSeconds:PERIOD_GAME_SECONDS,
+   source:'browser-game-qa',browserViewport:{width:window.innerWidth,height:window.innerHeight},
+   exportedAt:new Date().toISOString(),errors,sessions:clone(sessions)
+  };}
+  function download(){
+   const obj=exportData(),blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'});
+   const url=URL.createObjectURL(blob),a=document.createElement('a');
+   a.href=url;a.download='EVOLVE-GP05-QA-'+Date.now()+'.json';
+   document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),15000);
+   return obj;
+  }
+  function clear(){sessions.length=0;current=null;lastSampleGameSeconds=null;lastBucket=-1;errors=0;}
+  const api={schema:'EVOLVE-GP05-EARLY-v1',samplingGameSeconds:PERIOD_GAME_SECONDS,
+   start:()=>{recording=true;return tick()},stop:()=>{recording=false},
+   recordNow:()=>tick(),isRecording:()=>recording,
+   results:()=>clone(sessions),exportJSON:()=>JSON.stringify(exportData(),null,2),
+   download,clear,errorCount:()=>errors};
+  window.__EVOLVE_GP05_QA_V662__=api;
+  function makeToolbar(){
+   if(document.getElementById('gp05QAControlsV662')||!document.body)return;
+   const host=document.createElement('div');host.id='gp05QAControlsV662';
+   host.setAttribute('role','group');host.setAttribute('aria-label','EVOLVE QA diagnostic controls');
+   host.style.cssText='position:fixed;right:5px;top:calc(5px + env(safe-area-inset-top));z-index:2147483645;font:11px system-ui,sans-serif;color:#fff;background:#10171eea;border:1px solid #5a747c;border-radius:8px;padding:5px;max-width:154px;box-shadow:0 3px 12px #0008';
+   const toggle=document.createElement('button');toggle.type='button';toggle.textContent='QA ▾';toggle.style.cssText='background:#2a4654;color:#fff;border:1px solid #89adb9;border-radius:5px;padding:5px;min-width:48px';
+   const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='margin-top:5px;display:none';
+   const state=document.createElement('div');state.style.cssText='margin:4px 0;line-height:1.4;white-space:pre-line';
+   const runBtn=document.createElement('button');runBtn.type='button';runBtn.textContent='기록 중지';
+   const saveBtn=document.createElement('button');saveBtn.type='button';saveBtn.textContent='JSON 저장';
+   for(const btn of [runBtn,saveBtn])btn.style.cssText='display:inline-block;padding:5px;margin:2px;background:#294454;color:#fff;border:1px solid #7cb7c9;border-radius:4px';
+   toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;panel.style.display=panel.hidden?'none':'block';toggle.textContent=panel.hidden?'QA ▾':'QA ▴';});
+   runBtn.addEventListener('click',()=>{recording=!recording;runBtn.textContent=recording?'기록 중지':'기록 시작';});
+   saveBtn.addEventListener('click',download);
+   panel.append(runBtn,saveBtn,state);host.append(toggle,panel);document.body.appendChild(host);
+   const refresh=()=>{if(!host.isConnected)return;const count=sessions.reduce((n,x)=>n+x.samples.length,0);state.textContent='Stage '+(meta.stage||1)+' / '+Math.floor(t||0)+'s\n기록 '+count+'건 / '+sessions.length+'판';};
+   refresh();setInterval(refresh,2500);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',makeToolbar,{once:true});
+  else makeToolbar();
+  setInterval(tick,1200);
+ })();
+}
+// GP05 END
+
+/* EVOLVE GP08 / V665 — opt-out automatic local QA recording (no network calls).
+   Persist read-only GP05 session snapshots; does not mutate combat, saves or rewards. */
+(function (root, factory) {
+  'use strict';
+  if (typeof module === 'object' && module.exports) module.exports = factory;
+  else root.__EVOLVE_AUTORECORD_FACTORY_V665__ = factory;
+})(typeof window !== 'undefined' ? window : globalThis, function createAutoRecorderV665(config) {
+  'use strict';
+  const root = config.root || (typeof window !== 'undefined' ? window : globalThis);
+  const getSessions = config.getSessions;
+  const doc = config.document || root.document;
+  const storeKey = 'EVOLVE_QA_AUTORECORD_V665_FALLBACK';
+  const dbName = 'EVOLVE_QA_AUTORECORD_V665';
+  const storeName = 'runs';
+  let dbPromise = null, pendingTimer = null, queued = Promise.resolve();
+  let storageMode = 'initializing', lastError = '', savedAt = null;
+  let savedRuns = 0, savedSamples = 0, inMemory = new Map();
+  const revisions = new Map();
+  const maxSessionSamples = 220;
+
+  function safeSessions() {
+    let rows;
+    try { rows = getSessions(); } catch (e) { lastError = '게임 기록 조회 오류: ' + String(e?.message || e); return []; }
+    return Array.isArray(rows) ? rows : [];
+  }
+  function sessionId(s) {
+    // No user account/device identifiers. Existing GP05 ISO timestamp and stage only.
+    return 'stage-' + String(s.stage) + '@' + String(s.startedAtISO);
+  }
+  function normalize(s) {
+    if (!s || !Number.isInteger(Number(s.stage)) || !Number.isFinite(Date.parse(s.startedAtISO || ''))) return null;
+    const samples = Array.isArray(s.samples) ? s.samples.slice(-maxSessionSamples) : [];
+    const events = Array.isArray(s.events) ? s.events.slice(-1024) : [];
+    if (!samples.length && !events.length) return null;
+    return {
+      id: sessionId(s), stage: Number(s.stage), startedAtISO: s.startedAtISO,
+      recordedAtISO: new Date().toISOString(),
+      samples: JSON.parse(JSON.stringify(samples)),
+      events: JSON.parse(JSON.stringify(events)),
+      result: events.some(e => e?.kind === 'stage_result' && e.result === 'win') ? 'win' :
+              events.some(e => e?.kind === 'stage_result' && e.result === 'loss') ? 'loss' : 'incomplete'
+    };
+  }
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(resolve => {
+      if (!root.indexedDB || typeof root.indexedDB.open !== 'function') { resolve(null); return; }
+      let settled = false, timer = null, request;
+      const done = db => { if (settled) return; settled = true; if (timer !== null) clearTimeout(timer); resolve(db); };
+      try {
+        request = root.indexedDB.open(dbName, 1);
+        timer = setTimeout(() => done(null), 3500);
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains(storeName)) database.createObjectStore(storeName, { keyPath: 'id' });
+        };
+        request.onsuccess = () => {
+          if (settled) { try { request.result.close(); } catch (_) {} return; }
+          done(request.result);
+        };
+        request.onerror = () => done(null);
+        request.onblocked = () => done(null);
+      } catch (e) { done(null); }
+    });
+    return dbPromise;
+  }
+  function idbPut(database, row) {
+    return new Promise((resolve, reject) => {
+      let tx;
+      try { tx = database.transaction(storeName, 'readwrite'); tx.objectStore(storeName).put(row); }
+      catch (e) { reject(e); return; }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || Error('IndexedDB write failed'));
+      tx.onabort = () => reject(tx.error || Error('IndexedDB write aborted'));
+    });
+  }
+  function idbAll(database) {
+    return new Promise((resolve, reject) => {
+      let tx, req;
+      try { tx = database.transaction(storeName, 'readonly'); req = tx.objectStore(storeName).getAll(); }
+      catch (e) { reject(e); return; }
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+      req.onerror = () => reject(req.error || Error('IndexedDB read failed'));
+    });
+  }
+  function localAll() {
+    try {
+      const x = JSON.parse(root.localStorage?.getItem(storeKey) || '[]');
+      return Array.isArray(x) ? x.filter(r => r && typeof r.id === 'string') : [];
+    } catch (_) { return []; }
+  }
+  function localPut(row) {
+    if (!root.localStorage) throw Error('LocalStorage unavailable');
+    const previous = localAll();
+    const idx = previous.findIndex(x => x.id === row.id);
+    if (idx < 0) previous.push(row); else previous[idx] = row;
+    // Never silently discard older records to create space.
+    root.localStorage.setItem(storeKey, JSON.stringify(previous));
+  }
+  async function persist() {
+    const sessions = safeSessions();
+    const rows = sessions.map(normalize).filter(Boolean);
+    const updated = rows.filter(row => {
+      const signature = row.samples.length + '/' + row.events.length + '/' + row.result + '/' +
+        String(row.samples[row.samples.length - 1]?.seconds ?? '');
+      if (revisions.get(row.id) === signature) return false;
+      row.__revision = signature;
+      return true;
+    });
+    if (!updated.length) return status();
+    const database = await openDB();
+    for (const row of updated) {
+      const signature = row.__revision; delete row.__revision;
+      let okay = false;
+      if (database) {
+        try { await idbPut(database, row); okay = true; storageMode = 'indexedDB'; }
+        catch (err) { lastError = 'IndexedDB 저장 실패: ' + String(err?.message || err); }
+      }
+      if (!okay) {
+        try { localPut(row); okay = true; storageMode = 'localStorage'; }
+        catch (err) {
+          storageMode = 'memory-only';
+          lastError = '자동 저장 공간 부족/사용 불가: ' + String(err?.message || err);
+        }
+      }
+      inMemory.set(row.id, row);
+      if (okay) {
+        revisions.set(row.id, signature);
+        lastError = '';
+        savedAt = new Date().toISOString();
+        savedRuns = new Set([...revisions.keys()]).size;
+        savedSamples = Math.max(savedSamples, row.samples.length);
+      }
+    }
+    return status();
+  }
+  function flush() {
+    if (pendingTimer !== null) { clearTimeout(pendingTimer); pendingTimer = null; }
+    queued = queued.catch(() => {}).then(persist).catch(e => { lastError = String(e?.message || e); return status(); });
+    return queued;
+  }
+  function schedule(immediately) {
+    if (pendingTimer !== null) { if (!immediately) return; clearTimeout(pendingTimer); }
+    pendingTimer = setTimeout(() => { pendingTimer = null; void flush(); }, immediately ? 0 : 400);
+  }
+  function status() {
+    return { active: true, storageMode, savedAt, savedRuns, savedSamples, error: lastError,
+      autoLocalOnly: true, uploadsToServer: false, samplePeriodGameSeconds: 5, mostRecentCheckpointMayBeLostOnCrash: true };
+  }
+  async function readAll() {
+    await flush();
+    const merged = new Map();
+    const database = await openDB();
+    if (database) {
+      try { for (const item of await idbAll(database)) merged.set(item.id, item); }
+      catch (err) { lastError = 'IndexedDB 읽기 실패: ' + String(err?.message || err); }
+    }
+    for (const item of [...localAll(), ...inMemory.values()]) {
+      const old = merged.get(item.id);
+      if (!old || String(item.recordedAtISO) >= String(old.recordedAtISO)) merged.set(item.id, item);
+    }
+    return [...merged.values()].sort((a, b) => String(a.startedAtISO).localeCompare(String(b.startedAtISO)));
+  }
+  async function exportAll() {
+    const runs = await readAll();
+    return {
+      schema: 'EVOLVE-GP05-EARLY-v1', source: 'browser-game-qa', qaOnly: true,
+      autoRecorderSchema: 'EVOLVE-AUTORECORD-V665-v1', recordingMethod: 'automatic-local',
+      deviceVerified: false, autoSaved: true, exportedAt: new Date().toISOString(),
+      periodGameSeconds: 5, sessions: runs.map(r => ({
+        stage: r.stage, startedAtISO: r.startedAtISO, samples: r.samples, events: r.events,
+        autoSavedResult: r.result, recordedAtISO: r.recordedAtISO
+      }))
+    };
+  }
+  async function downloadAll() {
+    const data = await exportAll();
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    try {
+      const a = doc.createElement('a');
+      a.href = url;
+      a.download = 'EVOLVE-PLAY-DATA-' + new Date().toISOString().slice(0, 10) + '.json';
+      (doc.body || doc.documentElement).appendChild(a);
+      a.click(); a.remove();
+    } finally { setTimeout(() => URL.revokeObjectURL(url), 15000); }
+    return {sessions: data.sessions.length, fileSize: blob.size};
+  }
+  const api = Object.freeze({status, flush, schedule, readAll, exportAll, downloadAll});
+  // No interval or background service is started here: GP05 already samples every 5 game-seconds.
+  // This only makes those existing read-only records persistent on the device.
+  if (doc?.addEventListener) {
+    doc.addEventListener('visibilitychange', () => { if (doc.hidden) void flush(); });
+  }
+  if (root.addEventListener) {
+    root.addEventListener('pagehide', () => { void flush(); });
+    root.addEventListener('beforeunload', () => { void flush(); });
+  }
+  void openDB().then(db => { if (storageMode === 'initializing') storageMode = db ? 'indexedDB' : 'localStorage'; });
+  return api;
+});
+
+/* EVOLVE V665 AUTORECORD INTEGRATION BEGIN — isolated gameplay readouts only. */
+if(GP04_QA_ENABLED_V661&&window.__EVOLVE_GP05_QA_V662__){
+ const gp05ApiV665=window.__EVOLVE_GP05_QA_V662__;
+ const recorderV665=window.__EVOLVE_AUTORECORD_FACTORY_V665__({
+   root:window,document,
+   getSessions:()=>gp05ApiV665.results()
+ });
+ window.__EVOLVE_AUTO_RECORD_V665__=recorderV665;
+ // Flush after the ORIGINAL callbacks recorded terminal victory/defeat events.
+ const prevWinV665=win,prevLoseV665=lose,prevResetV665=reset;
+ win=function(...args){const value=prevWinV665(...args);recorderV665.schedule(true);return value;};
+ lose=function(...args){const value=prevLoseV665(...args);recorderV665.schedule(true);return value;};
+ reset=function(...args){void recorderV665.flush();const value=prevResetV665(...args);setTimeout(()=>{gp05ApiV665.recordNow();recorderV665.schedule(true);},200);return value;};
+ // The visible control is for EXPORTING historical runs, NOT for beginning recording.
+ function attachAutoUIV665(){
+   const host=document.getElementById('gp05QAControlsV662');
+   if(!host){setTimeout(attachAutoUIV665,350);return;}
+   if(host.dataset.autoRecorder==='1')return;
+   host.dataset.autoRecorder='1';
+   const toggle=host.querySelector('button');
+   const panel=host.querySelector('div');
+   if(!toggle||!panel)return;
+   const note=document.createElement('div');note.setAttribute('role','status');note.style.cssText='padding:4px 2px;white-space:normal;line-height:1.45;color:#b9f4ce';
+   const exportButton=document.createElement('button');exportButton.type='button';exportButton.textContent='전체 플레이 기록 받기';
+   exportButton.style.cssText='display:block;min-height:34px;width:100%;margin:5px 0 0;background:#1c5345;color:white;border:1px solid #5fbea0;border-radius:5px;font:12px system-ui,sans-serif';
+   exportButton.addEventListener('click',async()=>{
+      exportButton.disabled=true;
+      try{const x=await recorderV665.downloadAll();note.textContent=x.sessions+'개 판의 JSON을 저장했어. 파일을 채팅에 올리면 분석 가능해.';}
+      catch(err){note.textContent='내보내기 실패: '+String(err?.message||err);}
+      finally{exportButton.disabled=false;}
+   });
+   const originalExport=[...host.querySelectorAll('button')].find(b=>b.textContent==='JSON 저장');
+   if(originalExport)originalExport.textContent='이번 실행 JSON';
+   panel.append(note,exportButton);
+   const refresh=()=>{
+     if(!host.isConnected)return;
+     const st=recorderV665.status();
+     const good=st.storageMode==='indexedDB'||st.storageMode==='localStorage';
+     toggle.textContent=st.error?'저장 점검 ⚠':good?'● 자동기록':'● 준비중';
+     if(!exportButton.disabled){
+       note.textContent=st.error?'자동 저장 오류: '+st.error:
+         good?'플레이만 하면 기기에 자동 저장돼.\n'+(st.savedAt?'최근 저장 '+new Date(st.savedAt).toLocaleTimeString():'첫 5초 기록 대기'):
+         '저장 기능 확인 중';
+     }
+   };
+   refresh();setInterval(refresh,2500);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',attachAutoUIV665,{once:true});
+ else attachAutoUIV665();
+}
+/* EVOLVE V665 AUTORECORD INTEGRATION END */
 
 })();
 

@@ -2,6 +2,71 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
+<script id="claudePerfBootV755">
+/* CLAUDE V755 (CLAUDE-PERF-20261129) — no GPU readback stalls, no full-canvas filter layers.
+   1) Off-screen 2D canvases that the game builds once and reads back later (getImageData / toDataURL:
+      sprite cut-outs, clarity edges, shadow masks, atlases, previews) are created CPU-backed, so a
+      readback never waits for the GPU. Canvases redrawn every frame keep the browser default:
+      environment fans and their uploads, the core gait/heart layers, the scene vignette, world chunks,
+      the arm rope scratch and the home/parts idle effects. Level-up/dock canvases copied by V611 too.
+   2) On the battle canvas a colour-only filter (the map light: brightness/saturate/sepia/hue-rotate…)
+      makes the browser paint a whole-canvas layer for every filtered draw. The same filter is applied to
+      the picture itself instead (cached for images, a small per-draw pass for live canvases) and the
+      result is drawn plainly: same colours, a fraction of the GPU work. Pixels, sizes and drawing code
+      are otherwise unchanged. */
+(()=>{
+'use strict';
+const P=HTMLCanvasElement.prototype,native=P.getContext,seen=new WeakSet();
+const LIVE=/EnvironmentV504|environmentMotionV504|bioAtlasPoseV625|bioHeartLayerV630|drawSceneVignette|drawRenderedWorld|ropeDraw|fxFrame|fxFloor|fxShow|partsIdle/;
+const COPY=['upgradeFrameV594','upgradeSpriteV593','upgradePartIconV594','upgradeSceneryHeaderV608','upgradeSceneryFooterV608'];
+const stats={cpu:0,gpu:0,baked:0,cachedDraws:0,liveDraws:0};
+P.getContext=function(type,options){
+ if(type==='2d'&&!seen.has(this)){
+  seen.add(this);
+  if(!(options&&typeof options==='object'&&'willReadFrequently' in options)){
+   let cpu;
+   try{cpu=this.__liveV755?false:this.isConnected?(COPY.some(k=>this.classList.contains(k))||!!this.closest('#parts')):!LIVE.test(new Error().stack||'');}catch(_){cpu=false;}
+   if(cpu){options=Object.assign({},options,{willReadFrequently:true});stats.cpu++;}else stats.gpu++;
+  }
+  const g=native.call(this,type,options);
+  if(g&&this.id==='game')g.__gameV755=true;
+  return g;
+ }
+ return native.call(this,type,options);
+};
+const D=CanvasRenderingContext2D.prototype,draw=D.drawImage;
+const COLOUR=/^\s*(?:(?:brightness|saturate|sepia|hue-rotate|grayscale|contrast|invert|opacity)\([^()]*\)\s*)+$/;
+const baked=new WeakMap(),scratch=new Map();let okFilter='',badFilter='';
+function colourOnly(f){if(f===okFilter)return true;if(f===badFilter)return false;const ok=COLOUR.test(f);if(ok)okFilter=f;else badFilter=f;return ok;}
+function filtered(img,f){
+ let w,h,fixed;
+ if(img instanceof HTMLImageElement){w=img.naturalWidth;h=img.naturalHeight;fixed=true;}
+ else if(typeof ImageBitmap!=='undefined'&&img instanceof ImageBitmap){w=img.width;h=img.height;fixed=true;}
+ else if(img instanceof HTMLCanvasElement){w=img.width;h=img.height;fixed=false;}
+ else return null;
+ if(!(w>0&&h>0)||w*h>4194304)return null;
+ if(fixed){
+  const hit=baked.get(img);if(hit&&hit.f===f){stats.cachedDraws++;return hit.c;}
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.filter=f;draw.call(g,img,0,0);
+  baked.set(img,{f,c});stats.baked++;return c;
+ }
+ const key=w+'x'+h;let s=scratch.get(key);
+ if(!s){const c=document.createElement('canvas');c.__liveV755=true;c.width=w;c.height=h;s={c,g:c.getContext('2d')};scratch.set(key,s);if(scratch.size>12)scratch.delete(scratch.keys().next().value);}
+ s.g.clearRect(0,0,w,h);s.g.filter=f;draw.call(s.g,img,0,0);stats.liveDraws++;return s.c;
+}
+D.drawImage=function(img){
+ if(this.__gameV755===true&&img){
+  const f=this.filter;
+  if(f!=='none'&&this.shadowBlur===0&&colourOnly(f)){
+   let c=null;try{c=filtered(img,f);}catch(_){c=null;}
+   if(c){const a=Array.prototype.slice.call(arguments);a[0]=c;this.filter='none';try{return draw.apply(this,a);}finally{this.filter=f;}}
+  }
+ }
+ return draw.apply(this,arguments);
+};
+window.__CLAUDE_PERF_V755__={stats};
+})();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
 <meta name="theme-color" content="#05070a" />
 <title>EVOLVE V689 · RED 2.5D CORE CANDIDATE</title>
@@ -1643,7 +1708,7 @@ body.r19CombatViewport{align-items:flex-start!important;}
 .electricGunTestV636>img{filter:hue-rotate(155deg) saturate(1.6) drop-shadow(0 0 8px #4dbaff)!important}
 .electricGunBoltV636{position:absolute;right:3px;top:2px;z-index:4;font:900 17px/1 system-ui;color:#b0efff;text-shadow:0 0 8px #00acff;pointer-events:none}
 </style>
-<script>window.EVOLVE_WEB_CONFIG={"version":"V575-STEP07-MONSTER-FEEDBACK-V614-M04-MOCK70-M05-UX90-SHOP620-BIOCORE625-M09-100-WEAPONPOSE626-AUTOAMBIENT627-LOADER628-PRIORITY629-CHARMOTION630-DUALARM631-DUALARMCOMBAT631-G06UX632-DEX57-CENTERUPDATEFIX-SCALEFIX-R04-R09-DEV-R18-LABELONLY-DEV-SAVE-BUNDLE-R18-DEV-UIFIX01-V636-GROWTH-SHIELD-ELECTRIC-MULTISHOT-V637-SCREEN-RANGE-ARC-V638-ELECTRIC-PER-TARGET-V639-NAV-DEFEAT-V640-DEAD-CLOCK-V641-ELECTRIC-STUN-BALANCE-V642-PURGE-WARN-V643-XP-MAGNET-FOREGROUND-V644-XP-BOMB-MAGNET-FIX-V645-DUAL-WEAPON-V646-IDLE-ENEMY-V647-DUAL-ELECTRIC-REPORT-V653-WEAPON-ULTIMATE-GPU-V654-DUALARM-ACTIVE-V655-PARTSCARD-V656-ARM-UNIFIED-V657-GP01-V658-BALANCE-V659-GP02-V660-GP03-V661-GP04-V662-GP05-V663-GP06-QA-V664-GP07-MOMENTUM-V665-GP08-AUTORECORD-V666-GP09-CONTACT-VIS040-VIS050-VIS060-VIS070-VIS080-V667-GP10-CARD-PROGRESS-V668-GP11-WAVE-RECOVERY-WALL-STRAFE-NAV-NEXT-CELL-NAV-UNREACHABLE-FALLBACK-NAV-LOCAL-LOOKUP-V669-GP12-XP-SUCTION-GRACE-GP12-070-FATAL-XP-GUARD-V670-GP13-EARLY-XP-CURVE-V671-GP13-NEARBY-XP-PICKUP-V672-GP14-050-REWARD-GUARD-V673-GP14-070-LATE-REWARD-GUARD-V674-CORE-DEX-CANDIDATE-V676-COREBASE-UI-V677-COREBASE-RUNTIME-CANDIDATE-V678-CORE-OWNERSHIP-CANDIDATE-V679-RGBA-CORE-IMAGES-V680-PREMIUM-LEG-FIX-V681-REFERENCE-LEGS-V682-ORIGINAL-DETAIL-V683-RED-ORIGINAL-V684-RED-MOTION-V685-RED-ANCHORS-V686-RED-GAIT-EXPERIMENT-V687-CORE-HEARTBEAT-V689-RED-25D-V693-ONLINE-VISUAL-FIX-V694-WEAPON-MOTION-FIX-V695-MONSTER-GAIT-FIX-V697-ENEMY-SHADOW-GROUND-V698-MONSTER-BASIC-ATTACK-V699-MONSTER-BASIC-ATTACK-REPAIR-V700-CRAWLER-BASIC-ANIMATION-V701-RUNNER-BITE-ANIMATION-V702-BRUTE-USER-EXACT-CANDIDATE-V703-BRUTE-HQ-BASE-CODEX-STABLE-RECOVERY-PUNCH-SPEED-110-SPITTER-FRINGE-FIX-SPITTER-LIVEAIM-FLEE-HOME-EFFECTS-QUALITY-090-SEAMFIX-20261115-HOME-ORIGINAL-FIX-100-20261115-V709-STAGE-SELECT-PWA-20261116-STAGE-SELECT-LOAD-FIX-V710-STAGE-SPACING-MOTION-V711-CORE-LAB-BACKFIX-20261116-DNA-TWIST-20261117-CODEX-FULL-VESSEL-20261116-V716-SYMBIOTE-OMNI-ATTACK-SHOP-ORIGINAL-TEXTURE-REVIEW-20261117-UI-UNIFY-PRERELEASE-20261118-V749-PLAYABLE-CORE-LOADOUT","build":"V754-HORDE-DENSITY-20261129","scriptBytes":81551690,"preloadResources":true,"assets":1271};</script>
+<script>window.EVOLVE_WEB_CONFIG={"version":"V575-STEP07-MONSTER-FEEDBACK-V614-M04-MOCK70-M05-UX90-SHOP620-BIOCORE625-M09-100-WEAPONPOSE626-AUTOAMBIENT627-LOADER628-PRIORITY629-CHARMOTION630-DUALARM631-DUALARMCOMBAT631-G06UX632-DEX57-CENTERUPDATEFIX-SCALEFIX-R04-R09-DEV-R18-LABELONLY-DEV-SAVE-BUNDLE-R18-DEV-UIFIX01-V636-GROWTH-SHIELD-ELECTRIC-MULTISHOT-V637-SCREEN-RANGE-ARC-V638-ELECTRIC-PER-TARGET-V639-NAV-DEFEAT-V640-DEAD-CLOCK-V641-ELECTRIC-STUN-BALANCE-V642-PURGE-WARN-V643-XP-MAGNET-FOREGROUND-V644-XP-BOMB-MAGNET-FIX-V645-DUAL-WEAPON-V646-IDLE-ENEMY-V647-DUAL-ELECTRIC-REPORT-V653-WEAPON-ULTIMATE-GPU-V654-DUALARM-ACTIVE-V655-PARTSCARD-V656-ARM-UNIFIED-V657-GP01-V658-BALANCE-V659-GP02-V660-GP03-V661-GP04-V662-GP05-V663-GP06-QA-V664-GP07-MOMENTUM-V665-GP08-AUTORECORD-V666-GP09-CONTACT-VIS040-VIS050-VIS060-VIS070-VIS080-V667-GP10-CARD-PROGRESS-V668-GP11-WAVE-RECOVERY-WALL-STRAFE-NAV-NEXT-CELL-NAV-UNREACHABLE-FALLBACK-NAV-LOCAL-LOOKUP-V669-GP12-XP-SUCTION-GRACE-GP12-070-FATAL-XP-GUARD-V670-GP13-EARLY-XP-CURVE-V671-GP13-NEARBY-XP-PICKUP-V672-GP14-050-REWARD-GUARD-V673-GP14-070-LATE-REWARD-GUARD-V674-CORE-DEX-CANDIDATE-V676-COREBASE-UI-V677-COREBASE-RUNTIME-CANDIDATE-V678-CORE-OWNERSHIP-CANDIDATE-V679-RGBA-CORE-IMAGES-V680-PREMIUM-LEG-FIX-V681-REFERENCE-LEGS-V682-ORIGINAL-DETAIL-V683-RED-ORIGINAL-V684-RED-MOTION-V685-RED-ANCHORS-V686-RED-GAIT-EXPERIMENT-V687-CORE-HEARTBEAT-V689-RED-25D-V693-ONLINE-VISUAL-FIX-V694-WEAPON-MOTION-FIX-V695-MONSTER-GAIT-FIX-V697-ENEMY-SHADOW-GROUND-V698-MONSTER-BASIC-ATTACK-V699-MONSTER-BASIC-ATTACK-REPAIR-V700-CRAWLER-BASIC-ANIMATION-V701-RUNNER-BITE-ANIMATION-V702-BRUTE-USER-EXACT-CANDIDATE-V703-BRUTE-HQ-BASE-CODEX-STABLE-RECOVERY-PUNCH-SPEED-110-SPITTER-FRINGE-FIX-SPITTER-LIVEAIM-FLEE-HOME-EFFECTS-QUALITY-090-SEAMFIX-20261115-HOME-ORIGINAL-FIX-100-20261115-V709-STAGE-SELECT-PWA-20261116-STAGE-SELECT-LOAD-FIX-V710-STAGE-SPACING-MOTION-V711-CORE-LAB-BACKFIX-20261116-DNA-TWIST-20261117-CODEX-FULL-VESSEL-20261116-V716-SYMBIOTE-OMNI-ATTACK-SHOP-ORIGINAL-TEXTURE-REVIEW-20261117-UI-UNIFY-PRERELEASE-20261118-V749-PLAYABLE-CORE-LOADOUT","build":"V755-CLAUDE-PERF-20261129","scriptBytes":10775246,"preloadResources":true,"assets":1246};</script>
 <style id="claudeLevelCardsStyleV750">
 /* CLAUDE V750 (CLAUDE-LEVELUP-CARDS-20261128) — level-up cards on the user's fixed template:
    one frame per grade taken from user image 3 (일반 은색·희귀 청색·영웅 보라·전설 금색·신화 오렌지),
@@ -2039,7 +2104,7 @@ html:not([data-evolve-admin-v585="true"]) :is(#testModuleV573,#mapControlsV562,#
 <link rel="stylesheet" href="assets/824fee1da2355c2bc28fba5fedcbaa36b9e9e2bf160ff80372e9216ed45db73c.css">
 <script defer src="assets/80ffb27617fb1bce612a498929fd79d4eb91a645fe2bd9d8c09ac20aa2d227ff.js"></script>
 <link rel="stylesheet" href="assets/e9c4a740f801dd698f06be02d130cffa79f5d2c54bd1ede488aee691d63fb9f9.css">
-<script defer src="assets/a1e3a8a23b4f060e2f7b5e9f8eb24013eb0a9d30e17c84eb0847c888bd176892.js"></script>
+<script defer src="assets/dccf1b8aa74db1523d750e9c4d8869db0dcfe8c67483bd749f2ae6434d1996ef.js"></script>
 <link rel="stylesheet" href="assets/a9164453f1db7f06f3bd8dcbcd66165ed348c582d5fd17901a6e7f1ae9a0403b.css">
 <script src="assets/a7125b116a56e3f05b824212fcf2476ef05d73c3d05b2c0b1db61b80aa06b0bb.js"></script>
 <style>
@@ -2848,15 +2913,11 @@ html.evolveReferenceDetailReady #poster[data-home-page="codex"] #codexPanel .dex
   </dialog>
 
 <script type="application/evolve-resource" data-evolve-src="assets/2098b1e0daa1a1ba35d3a34fc29aeeef2c19da37f8cc127eadb238e61bca94f5.js"></script>
-<script type="application/evolve-resource" data-evolve-src="assets/7f9b7e145e68d9e5185e5584580ad4262fcb20d8ad71017c9905d30434bcb587.js"></script>
-<script type="application/evolve-resource" data-evolve-src="assets/45804a343d6fc0c314baffcda667db1ceba284eec3c24d1b26840b4e4bb71d62.js"></script>
-<script type="application/evolve-resource" data-evolve-src="assets/a1e937d5f56653668f436b34f337d765f5effa819e5b950ee31270770f9e3a44.js"></script>
-<script type="application/evolve-resource" data-evolve-src="assets/c98f5fff0aa836cf7632da273332c4446c7ffdc51d88f60dee01683e938eee0a.js"></script>
-<script type="application/evolve-resource" data-evolve-src="assets/2c2b27d575a39a1bc1f8b90164a07b3249b276c66889c3c771fe79524fec7510.js"></script>
+<script type="application/evolve-resource" data-evolve-src="assets/d5bb77a7aa2b9612110a0b2a5a18e41eac5f9fe0bbba518ff4530756dfae95ab.js"></script>
 <script type="application/evolve-resource" data-evolve-src="assets/a9db8a8f203817af3eceee643b5af184220656f18dfc0c79b0e74bad1749b037.js"></script>
 <script type="application/evolve-resource" data-evolve-src="assets/b8b1e5adb7850ead46db0c63e3d7f4697f44e869a53b7b69782678761874c687.js"></script>
 <script type="application/evolve-resource" data-evolve-src="assets/4b9536b816420fbdab3feaebc94d657c80591ecb896c0f028596f8f1c93b76e8.js"></script>
-<script type="application/evolve-resource" data-evolve-src="assets/dcdb4a1cee341c4ab265521bd7e285de79fbd69c9925f4168e271b28dca2e2d0.js"></script>
+<script type="application/evolve-resource" data-evolve-src="assets/fd76b6b340bba64becba77867aa41d4a4c2a8a3af4d449f5b9908f9623e6812c.js"></script>
 <!-- V390_ZONE_EVENTS_ELITES_REWARDS -->
 <!-- V400_REPEAT_ZONE_EVENT_TIERS -->
 <!-- V410_FARMING_RADAR_ZONE_SETS -->
@@ -4881,6 +4942,22 @@ html body #poster #evolveReferenceScene .evolveRefFigure::before{display:none!im
   return out;
  }
  const NATIVE=CanvasRenderingContext2D.prototype.drawImage;
+ /* V755: the battle's map-light filter (pure colour: brightness/saturate/sepia/hue-rotate) is baked once
+    into a copy of each gun and rope picture, so the gun and its rope draw as plain pictures instead of
+    paying a filter layer on every draw. Other filters keep the original per-draw path. */
+ const COLOUR_FILTER_V755=/^\s*(?:(?:brightness|saturate|sepia|hue-rotate|grayscale|contrast|invert|opacity)\([^()]*\)\s*)+$/;
+ const filteredV755=new WeakMap(),rimV755=new Map();
+ function bakedFilterV755(g){const f=String(g.filter||'none');return f!=='none'&&COLOUR_FILTER_V755.test(f)?f:null;}
+ function filteredV755Of(src,f){
+  const hit=filteredV755.get(src);if(hit&&hit.f===f)return hit.c;
+  const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.filter=f;NATIVE.call(x,src,0,0);
+  filteredV755.set(src,{f,c});return c;
+ }
+ function rimV755Of(f){
+  if(rimV755.has(f))return rimV755.get(f);
+  const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d',{willReadFrequently:true});x.filter=f;x.fillStyle='#2a0508';x.fillRect(0,0,1,1);
+  const d=x.getImageData(0,0,1,1).data,v='rgba('+d[0]+','+d[1]+','+d[2]+','+(d[3]/255)+')';if(rimV755.size>16)rimV755.clear();rimV755.set(f,v);return v;
+ }
  for(const key of Object.keys(ART)){
   const img=new Image(),slot=art[key]={state:'loading',levels:null};img.decoding='async';
   img.onload=()=>{try{slot.levels=mips(img,ART[key].flipX);slot.state='ready';}catch(e){slot.state='error';note(e);}artSettled();};
@@ -5011,6 +5088,7 @@ html body #poster #evolveReferenceScene .evolveRefFigure::before{display:none!im
   // The rope is built on a scratch canvas without a filter and put on the game in one draw:
   // a canvas filter (the map light) costs a whole layer on every single draw call.
   const id=activeCore(),levels=coreRopeLevels(id),n=pts.length/2;if(!levels||n<2)return;
+  const baked=bakedFilterV755(g);   // V755: filter baked into the rope pictures, not applied to the scratch
   stats.ropeCore=id;
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,wm=0;
   for(let i=0;i<n;i++){const x=pts[2*i],y=pts[2*i+1];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(wid[i]>wm)wm=wid[i];}
@@ -5020,7 +5098,7 @@ html body #poster #evolveReferenceScene .evolveRefFigure::before{display:none!im
   if(scratch.width<bw||scratch.height<bh){scratch.width=Math.max(scratch.width,bw);scratch.height=Math.max(scratch.height,bh);}
   const s=scratch.getContext('2d');s.setTransform(1,0,0,1,0,0);s.globalAlpha=1;s.clearRect(0,0,bw,bh);s.imageSmoothingEnabled=true;
   // a dark rim under the rope keeps it apart from the core's own sinews (three widths along the taper)
-  s.strokeStyle='#2a0508';s.lineCap='round';s.lineJoin='round';
+  s.strokeStyle=baked?rimV755Of(baked):'#2a0508';s.lineCap='round';s.lineJoin='round';
   for(let part=0;part<3;part++){
    const i0=Math.floor(part*(n-1)/3),i1=Math.floor((part+1)*(n-1)/3);let on=false,ws=0,c=0;
    s.beginPath();
@@ -5037,11 +5115,11 @@ html body #poster #evolveReferenceScene .evolveRefFigure::before{display:none!im
     if(i<n-2){const ex=pts[2*i+4]-pts[2*i+2],ey=pts[2*i+5]-pts[2*i+3];ov+=H*.5*Math.min(1,Math.abs(Math.atan2(dx*ey-dy*ex,dx*ex+dy*ey)));}   // cover the outside of a bend
     const kx=L.w/ROPE.len,span=len+ov,src=du*span/len*kx,sx=L.w+(u%ROPE.len)*kx,sw=Math.min(src,3*L.w-sx);
     s.setTransform(dx/len,dy/len,-dy/len,dx/len,ax,ay);s.globalAlpha=Math.min(1,a);
-    if(sw>.01)NATIVE.call(s,L.c,sx,0,sw,L.h,0,-H/2,span*sw/src,H);
+    if(sw>.01)NATIVE.call(s,baked?filteredV755Of(L.c,baked):L.c,sx,0,sw,L.h,0,-H/2,span*sw/src,H);
    }
    u+=du;
   }
-  g.save();g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=true;NATIVE.call(g,scratch,0,0,bw,bh,bx,by,bw,bh);g.restore();
+  g.save();g.setTransform(1,0,0,1,0,0);if(baked)g.filter='none';g.imageSmoothingEnabled=true;NATIVE.call(g,scratch,0,0,bw,bh,bx,by,bw,bh);g.restore();
  }
  function bez(p0,p1,p2,p3,n,out){for(let i=0;i<=n;i++){const t=i/n,v=1-t,a=v*v*v,b=3*v*v*t,c=3*v*t*t,d=t*t*t;out.push(a*p0[0]+b*p1[0]+c*p2[0]+d*p3[0],a*p0[1]+b*p1[1]+c*p2[1]+d*p3[1]);}}
  function spline(P,n,out){   // Catmull-Rom through P, P[0] already in out
@@ -5145,7 +5223,8 @@ html body #poster #evolveReferenceScene .evolveRefFigure::before{display:none!im
   if(T){g.setTransform(m.a,m.b,m.c,m.d,T.qx,T.qy);g.rotate(T.phi-theta);phi=T.phi;}
   if(Math.cos(phi)<0)g.scale(1,-1);g.rotate(-A.beta);
   const t=g.getTransform(),dev=Math.hypot(t.a,t.b)*s;let L=L0[0];for(const l of L0){if(l.k>=dev*.999)L=l;else break;}
-  NATIVE.call(g,L.c,-A.pivot[0]*s,-A.pivot[1]*s,A.w*s,A.h*s);
+  const baked=bakedFilterV755(g);if(baked)g.filter='none';   // V755: same colours from a pre-filtered copy
+  NATIVE.call(g,baked?filteredV755Of(L.c,baked):L.c,-A.pivot[0]*s,-A.pivot[1]*s,A.w*s,A.h*s);
   g.restore();
   if(T){g.save();if(plain!==null)g.filter=plain;try{tentRope(g,T);stats.tent++;}catch(e){note(e);}g.restore();}   // the far arm's rope goes behind the core with its gun
   stats.drawn[key]++;return true;
