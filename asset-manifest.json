@@ -5946,12 +5946,6 @@
     "sha256": "2098b1e0daa1a1ba35d3a34fc29aeeef2c19da37f8cc127eadb238e61bca94f5"
   },
   {
-    "bytes": 484074,
-    "kind": "map-data",
-    "path": "assets/d5bb77a7aa2b9612110a0b2a5a18e41eac5f9fe0bbba518ff4530756dfae95ab.js",
-    "sha256": "d5bb77a7aa2b9612110a0b2a5a18e41eac5f9fe0bbba518ff4530756dfae95ab"
-  },
-  {
     "bytes": 69033,
     "kind": "game-code",
     "path": "assets/ab8b54699b4e28d743a7658e5f69844d0f1c6b1e29deaeb48dff7968aaa32e1f.js",
@@ -6630,12 +6624,6 @@
     "kind": "image",
     "path": "assets/63516d8efd2f81a1b9617ef829967b584abc1dc78ba83b2bf1d2d3696725eddd.png",
     "sha256": "63516d8efd2f81a1b9617ef829967b584abc1dc78ba83b2bf1d2d3696725eddd"
-  },
-  {
-    "bytes": 2045794,
-    "kind": "game-code",
-    "path": "assets/fd76b6b340bba64becba77867aa41d4a4c2a8a3af4d449f5b9908f9623e6812c.js",
-    "sha256": "fd76b6b340bba64becba77867aa41d4a4c2a8a3af4d449f5b9908f9623e6812c"
   },
   {
     "bytes": 1595627,
@@ -7476,5 +7464,11 @@
     "kind": "map-data",
     "path": "assets/fd0925a3f48f326ed7b1990df257e86d63d782309f2716b8d67f0a56ace7181c.bin",
     "sha256": "fd0925a3f48f326ed7b1990df257e86d63d782309f2716b8d67f0a56ace7181c"
+  },
+  {
+    "bytes": 2048704,
+    "kind": "game-code",
+    "path": "assets/5512244130e86d41013f71611abc6e57c95b86289a851653b4499f46422ebd99.js",
+    "sha256": "5512244130e86d41013f71611abc6e57c95b86289a851653b4499f46422ebd99"
   }
 ]
