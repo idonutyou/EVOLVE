@@ -6248,12 +6248,6 @@
     "sha256": "584abed07b4f76d4debba6e0f887dfcbbb331c29c70da2a9306f9b8729bd2be1"
   },
   {
-    "bytes": 7660,
-    "kind": "style",
-    "path": "assets/95576ab8cf8eed3cd0a7c3286163ba1e117f2a246fc7db3e0b60e729a377bf8b.css",
-    "sha256": "95576ab8cf8eed3cd0a7c3286163ba1e117f2a246fc7db3e0b60e729a377bf8b"
-  },
-  {
     "bytes": 218931,
     "kind": "image",
     "path": "assets/4919c511ffa0d272d04074aa59381f8eedc5e3d2577620433beb2c7a0ae5026f.png",
@@ -6324,12 +6318,6 @@
     "kind": "style",
     "path": "assets/824fee1da2355c2bc28fba5fedcbaa36b9e9e2bf160ff80372e9216ed45db73c.css",
     "sha256": "824fee1da2355c2bc28fba5fedcbaa36b9e9e2bf160ff80372e9216ed45db73c"
-  },
-  {
-    "bytes": 7686,
-    "kind": "presentation-code",
-    "path": "assets/800d3a3b2a256d0b61d72dc7592bddfc361ab1ce33e8384b74470e4e78efc0ca.js",
-    "sha256": "800d3a3b2a256d0b61d72dc7592bddfc361ab1ce33e8384b74470e4e78efc0ca"
   },
   {
     "bytes": 4646,
@@ -7424,12 +7412,6 @@
     "sha256": "b6865abf98ed2ee8454915065ad998d4827eb84af3989a6ac8bce9fbde572b54"
   },
   {
-    "bytes": 2048093,
-    "kind": "game-code",
-    "path": "assets/f34aca71d7850e1a22f7cb0a1c9d3eb4dcb71a0ced9eeeab0172891f6cb5246e.js",
-    "sha256": "f34aca71d7850e1a22f7cb0a1c9d3eb4dcb71a0ced9eeeab0172891f6cb5246e"
-  },
-  {
     "bytes": 484821,
     "kind": "map-data",
     "path": "assets/06ca9725074c492d3828a363d0233ae46743d681ee97265e4bcd7bdf379bee81.js",
@@ -7470,5 +7452,29 @@
     "kind": "game-code",
     "path": "assets/5512244130e86d41013f71611abc6e57c95b86289a851653b4499f46422ebd99.js",
     "sha256": "5512244130e86d41013f71611abc6e57c95b86289a851653b4499f46422ebd99"
+  },
+  {
+    "bytes": 10010,
+    "kind": "presentation-code",
+    "path": "assets/ba699eabe1e5063855ca8503013bf3cbccf5d6a9ff1ca26f8bc11deb94ef48f2.js",
+    "sha256": "ba699eabe1e5063855ca8503013bf3cbccf5d6a9ff1ca26f8bc11deb94ef48f2"
+  },
+  {
+    "bytes": 18615,
+    "kind": "style",
+    "path": "assets/41631a70d0f7ce960c64439753ec8a370d8aa89661878d89aef0c44ac04adfdf.css",
+    "sha256": "41631a70d0f7ce960c64439753ec8a370d8aa89661878d89aef0c44ac04adfdf"
+  },
+  {
+    "bytes": 1314654,
+    "kind": "image",
+    "path": "assets/eae65c3075708888a4bf90e0d2a2bbe87c9e017e33fa7a4ff3c7da66ebac00ab.webp",
+    "sha256": "eae65c3075708888a4bf90e0d2a2bbe87c9e017e33fa7a4ff3c7da66ebac00ab"
+  },
+  {
+    "bytes": 16508,
+    "kind": "image",
+    "path": "assets/478c4182de1834de23dcc3d55a97e17e2c23ae38582ab2049704d9dc0a6ef1ba.webp",
+    "sha256": "478c4182de1834de23dcc3d55a97e17e2c23ae38582ab2049704d9dc0a6ef1ba"
   }
 ]
