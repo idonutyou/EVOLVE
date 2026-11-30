@@ -8,18 +8,47 @@
    Reroll sends 1, 2, 3 back into the light and brings the new cards out the same way. Same DOM contract as
    WEB-41 V608: #levelPanel.upgradeSceneryV608, .upgradeFooterV608 holding #rerollRow, reroll icon/label/
    count spans, window.__EVOLVE_UPGRADE_SCENERY_V608__ {ready, refresh, read}. Presentation only: the game's
-   own reroll/choice handlers decide everything; a reroll click is only held back while cards move. */
+   own reroll/choice handlers decide everything; a reroll click is only held back while cards move.
+   CLAUDE V761 (CLAUDE-LEVELUP-LAB4-20261130, user 11-30 19:15): a legendary/mythic card is revealed before
+   the next card leaves the light (the light rests while it spins); the bang's burst carries its own alpha
+   (it was black RGB that relied on screen blending — outside the frame, over the overlay's see-through
+   dark, its black square showed); the 3rd reroll of a run shows the video mark + AD in place of the
+   "다시 뽑기" lettering (4th: the lettering again); with no rerolls left the remaining-count plate and its
+   side lights go dark with the button; the plate's glass under the count is clean again (the X-shaped smear
+   left where V759 removed the art's "2" is covered).
+   CLAUDE V762 (CLAUDE-LEVELUP-LAB5-20261130, user 11-30 23:20): a legendary/mythic card keeps its light on until
+   the bang; the reroll button is two sections split at its line — the art now has the refresh mark in the middle
+   of the left one and "다시 뽑기" (or the AD mark) in the middle of the right one.
+   CLAUDE V763 (CLAUDE-LEVELUP-LAB6-20261130, user 11-30 23:39): the gold/orange light no longer goes at the bang
+   (that read as a common card) — it stays through the bang and the pause after it and only gives way when the
+   next card leaves the light (blue again), or, after the last card, fades a pause after the bang; the pause
+   before the next card is longer (0.52 s -> 0.8 s). The cards can be picked as soon as the bang is over. */
 (() => {
   'use strict';
-  const art = {"base": "assets/c6682bde6370a597900efa2d6237c4c6712e5648a0048f48fbab604ee9748409.webp", "crystal": "assets/fabddc9d7abfca11780b1dacf591fcf5aba3178e5b5096b3ab32899ad2ebff25.webp", "light_blue": "assets/788d24c71c67a8feae8c41b10e4461587b940d9f8d21a07a28ca89b31344456d.webp", "light_gold": "assets/e37c1720acc842fe9a11d544a51e150d9b60f04916f871ae9d0c662468cdefcc.webp", "light_fire": "assets/0f703b83ec33317e886abdd6fe996b469f7dbce038f506358d542f88e8fd534b.webp", "back_gold": "assets/834b496a873fa79a11ee50d9dc2329dbb825a96b8dca24c4358a690d58146a47.webp", "back_fire": "assets/68fc5a190ed6e590c7bcce584bdb356c4b474984ea7d1fb5b98f259bfa072415.webp", "burst_gold": "assets/677e2ff74a2227a1c53d8f511f13bdd1e90d339f7694bf99038d415168310bb5.webp", "burst_fire": "assets/37d1b907332508837edbb387fa372c257015cf5de6ddbc0f946350e0ecbb6e2d.webp"};
+  const art = {"base": "assets/2d34ebaaf5514ad6dd69febcb8d37f1939ceaab9e1a176ba4c3c91d1fc2579b9.webp", "crystal": "assets/fabddc9d7abfca11780b1dacf591fcf5aba3178e5b5096b3ab32899ad2ebff25.webp", "light_blue": "assets/788d24c71c67a8feae8c41b10e4461587b940d9f8d21a07a28ca89b31344456d.webp", "light_gold": "assets/e37c1720acc842fe9a11d544a51e150d9b60f04916f871ae9d0c662468cdefcc.webp", "light_fire": "assets/0f703b83ec33317e886abdd6fe996b469f7dbce038f506358d542f88e8fd534b.webp", "back_gold": "assets/834b496a873fa79a11ee50d9dc2329dbb825a96b8dca24c4358a690d58146a47.webp", "back_fire": "assets/68fc5a190ed6e590c7bcce584bdb356c4b474984ea7d1fb5b98f259bfa072415.webp", "burst_gold": "assets/efa1c054d91aa1518ccb6110a58b185c92fbdfe1d64a58ed185b613d74d6e6eb.webp", "burst_fire": "assets/2f248a7bb95cd27223938c08472c67ceb7b347c058ff918e52d8156b6297d9c6.webp", "reroll_ad": "assets/b57b659f0c87e31410291c49e06c7fd44a631b432a7a65d0778e7fab1407c371.webp", "reroll_plate": "assets/15a45b1c0e92923c3ff4668d9fce1203e4422cac79609ccb70b5d375ae2e9ffe.webp"};
   const STAGGER_IN = 340, DURATION_IN = 800, OPEN_DELAY = 260, STAGGER_OUT = 140, DURATION_OUT = 340;
   const SPIN = {legend: 1000, myth: 1500};
+  const REVEAL_HOLD = 800;          // after a bang, before the next card leaves the light (V763: 520 -> 800)
+  const LIGHT_LEAD = 140;           // blue light comes up this long before a card leaves it
+  const AD_REROLL = 3;              // the run's 3rd reroll shows the video mark + AD
   const EMITTER_X = 491, EMITTER_Y = 1250, ART_W = 982;
   const LIGHT = {w: 395, h: 280, cols: 5, intro: 9, loop: 20, fps: 20};
-  const state = {ready:false, paints:0, language:'', failures:[], mode:'idle', light:'off', entrances:0, exits:0, rerolls:0, specials:0, reveals:0};
+  const state = {ready:false, paints:0, language:'', failures:[], mode:'idle', light:'off', entrances:0, exits:0, rerolls:0, specials:0, reveals:0, rerollTotal:0, rerollAd:false};
   const reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : {matches:false};
   const seen = new WeakSet(), sheets = {};
   let panel, head, overlay, cardsEl, left, canvas, paint2d, token = 0, bypass = false, afterReroll = false, pending = false;
+  let rerollLast = null;
+
+  /* Is the next reroll the run's 3rd? The V761 engine counts this run's rerolls on the button
+     (data-reroll-uses: 0 at the run's start, +1 per reroll) — rewards that add a reroll mid-run don't move it.
+     Without that count (older engine) it is inferred: a rise of the remaining count = a new run. */
+  function adTurn(button, remaining) {
+    const n = Number(remaining), uses = button.dataset.rerollUses;
+    if (rerollLast === null || n > rerollLast) state.rerollTotal = n;
+    rerollLast = n;
+    const used = uses !== undefined && uses !== '' ? Number(uses) : state.rerollTotal - n;
+    return n > 0 && used === AD_REROLL - 1;
+  }
 
   function syncReroll(language) {
     const button=document.getElementById('rerollBtn'),row=document.getElementById('rerollRow');
@@ -28,14 +57,16 @@
     const decorated=button.querySelector('.upgradeRerollLabelV608');
     const remaining=decorated?button.dataset.rerollRemainingV608:button.textContent.match(/(\d+)\s*$/)?.[1];
     if(remaining===undefined)return;
+    const ad=adTurn(button,remaining);state.rerollAd=ad;
+    if(panel){if(ad){if(panel.dataset.labRerollAd!=='1')panel.dataset.labRerollAd='1';}else if(panel.dataset.labRerollAd)delete panel.dataset.labRerollAd;}
     if(left&&left.textContent!==remaining)left.textContent=remaining;
-    const key=language+':'+remaining;
+    const key=language+':'+remaining+(ad?':ad':'');
     if(decorated&&button.dataset.rerollPresentationV608===key)return;
     const label=language==='en'?'REROLL':'다시 뽑기';
     button.innerHTML=`<span class="upgradeRerollIconV608" aria-hidden="true"></span><span class="upgradeRerollLabelV608">${label}</span><span class="upgradeRerollCountV608" aria-hidden="true">${remaining}</span>`;
     button.dataset.rerollRemainingV608=remaining;button.dataset.rerollPresentationV608=key;
     button.setAttribute('data-i18n-ignore','');
-    button.setAttribute('aria-label',language==='en'?`Reroll, ${remaining} remaining`:`다시 뽑기, 남은 ${remaining}회`);
+    button.setAttribute('aria-label',language==='en'?`Reroll${ad?' (AD)':''}, ${remaining} remaining`:`다시 뽑기${ad?'(광고)':''}, 남은 ${remaining}회`);
   }
 
   function sync() {
@@ -125,9 +156,9 @@
     delete card.dataset.labTier; delete card.dataset.labRevealed; dropBack(card);
     for (const name of ['--lab-dx', '--lab-dy', '--lab-delay']) card.style.removeProperty(name);
   }
-  function settle(t) {
+  function settle(t, keepLight) {
     if (t !== token) return;
-    cardList().forEach(reset); lightDown(); panel.dataset.labBusy = '0'; state.mode = 'idle';
+    cardList().forEach(reset); if (!keepLight) lightDown(); panel.dataset.labBusy = '0'; state.mode = 'idle';
   }
   function reveal(t, card, tier) {
     if (t !== token || card.dataset.labRevealed === '1' || !card.isConnected) return;
@@ -140,26 +171,32 @@
     burst.style.cssText = `left:${(rect.left + rect.width / 2 - box.left).toFixed(1)}px;top:${(rect.top + rect.height / 2 - box.top).toFixed(1)}px;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px`;
     panel.append(burst); setTimeout(() => burst.remove(), 700);
   }
+  /* Cards leave the light one after another. A legendary/mythic card ends a run of cards: its gold/orange
+     light comes up as it leaves and stays on through its spin, its bang and the pause after it (V763); it only
+     gives way when the next card leaves the light (blue again, LIGHT_LEAD before), or, after the last card,
+     fades REVEAL_HOLD after the bang — the cards can be picked from the end of the bang. Every card step is on
+     the CSS clock (animation-delay), so the next card cannot start before that spin has ended. */
   function enter(cards, delay) {
     const t = ++token; state.mode = 'in'; state.entrances++;
     if (reduce.matches || !cards.length) {settle(t); return;}
     panel.dataset.labBusy = '1';
     const tiers = cards.map(tierOf);
     for (const tier of tiers) if (tier !== 'normal') warm(sheetOf(tier));
-    const plan = [[Math.max(0, delay - 140), () => lightUp('blue')]];      // [ms from the cards' real start, step]
-    let at = delay, lastFlight = delay, done = delay;
-    const flying = [];                                                     // special cards in the air right now
+    const plan = [[Math.max(0, delay - LIGHT_LEAD), () => lightUp('blue')]];   // [ms from the cards' real start, step]
+    let at = delay, quiet = delay, lightOff = delay, done = delay;         // quiet: last landing or bang
+    const flying = [];                                                     // special cards out of the light, not yet revealed
     cards.forEach((card, i) => {
       reset(card); aim(card);
-      const tier = tiers[i];
+      const tier = tiers[i], land = at + DURATION_IN, last = i === cards.length - 1;
       card.dataset.labTier = tier;
       card.style.setProperty('--lab-delay', at + 'ms');
+      quiet = lightOff = land;
       if (tier !== 'normal') {
         state.specials++;
         const back = document.createElement('i'); back.className = 'labCardBackV760'; back.dataset.tier = sheetOf(tier); back.setAttribute('aria-hidden', 'true'); card.append(back);
-        plan.push([at, () => {flying.push(sheetOf(tier)); lightUp(lightFor(flying));}]);   // its light while it flies
-        plan.push([at + DURATION_IN, () => {flying.splice(flying.indexOf(sheetOf(tier)), 1); if (light.on) lightUp(lightFor(flying));}]);
-        const end = at + DURATION_IN + SPIN[tier];
+        const end = land + SPIN[tier];
+        plan.push([at, () => {flying.push(sheetOf(tier)); lightUp(lightFor(flying));}]);   // its light from take-off ...
+        plan.push([end, () => {flying.splice(flying.indexOf(sheetOf(tier)), 1);}]);   // ... through the bang (the light stays)
         const onEnd = event => {if (event.target === card && /^labCardSpin/.test(event.animationName)) {card.removeEventListener('animationend', onEnd); reveal(t, card, tier);}};
         card.addEventListener('animationend', onEnd);
         plan.push([end + 150, () => {                                      // backup in case animationend never comes
@@ -168,12 +205,17 @@
           card.removeEventListener('animationend', onEnd); reveal(t, card, tier);
         }]);
         done = Math.max(done, end + 440);
-      }
+        quiet = end; lightOff = end + REVEAL_HOLD;                         // ... and the pause after it
+        if (!last) {
+          at = end + REVEAL_HOLD;                                          // the next card waits for the bang + pause
+          if (tiers[i + 1] === 'normal') plan.push([at - LIGHT_LEAD, () => lightUp(lightFor(flying))]);   // blue as it leaves
+        }                                                                  // (a special next card brings its own light)
+      } else at += STAGGER_IN;
       card.classList.add('labCardInV758');
-      lastFlight = at + DURATION_IN; at += STAGGER_IN;
     });
-    plan.push([lastFlight, lightDown]);                                    // every card is out: the light goes
-    plan.push([Math.max(done, lastFlight + 80), () => settle(t)]);
+    plan.push([lightOff, lightDown]);                                      // last card down (or a pause after the last bang)
+    const calm = Math.max(done, quiet + 80);                               // cards can be picked; the light may still glow
+    plan.push([calm, () => settle(t, lightOff > calm)]);
     follow(t, cards[0], plan);
   }
   function leave(cards, done) {
@@ -230,11 +272,13 @@
     const footer = document.createElement('div'); footer.className = 'upgradeFooterV608';
     left = document.createElement('span'); left.className = 'labRerollLeftV759'; left.setAttribute('aria-hidden', 'true');
     const shade = document.createElement('i'); shade.className = 'labRerollShadeV758'; shade.setAttribute('aria-hidden', 'true');
-    footer.append(left, shade);
+    const ad = document.createElement('i'); ad.className = 'labRerollAdV761'; ad.setAttribute('aria-hidden', 'true');   // video mark + AD over the button's lettering
+    const plate = document.createElement('i'); plate.className = 'labRerollPlateV761'; plate.setAttribute('aria-hidden', 'true');   // clean glass under the count
+    footer.append(plate, left, ad, shade);
     const reroll = document.getElementById('rerollRow'); panel.append(footer); if (reroll) footer.append(reroll);
     for (const image of [frame, crystal]) image.decode?.().catch(() => {});
     warm('blue');
-    for (const name of ['back_gold', 'back_fire', 'burst_gold', 'burst_fire']) {const image = new Image(); image.src = art[name];}
+    for (const name of ['back_gold', 'back_fire', 'burst_gold', 'burst_fire', 'reroll_ad', 'reroll_plate']) {const image = new Image(); image.src = art[name];}
     new MutationObserver(sync).observe(overlay, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['data-upgrade-language', 'style', 'hidden', 'disabled']});
     new MutationObserver(onCards).observe(cardsEl, {childList:true});
     new MutationObserver(onOverlay).observe(overlay, {attributes:true, attributeFilter:['style', 'class', 'hidden']});
@@ -247,5 +291,5 @@
     const start = () => {try {resolve(install());} catch (error) {state.failures.push(error.message); resolve(false);}};
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once:true}); else start();
   });
-  window.__EVOLVE_UPGRADE_SCENERY_V608__ = {ready, refresh:() => {state.language = ''; sync();}, read:() => ({...state, art, frame:'lab-V760'})};
+  window.__EVOLVE_UPGRADE_SCENERY_V608__ = {ready, refresh:() => {state.language = ''; sync();}, read:() => ({...state, art, frame:'lab-V763'})};
 })();
