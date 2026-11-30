@@ -2043,23 +2043,27 @@ const ENEMY_UNLOCK_STAGE=Object.freeze({
  symbiote:8,mauler:NEW_MONSTER_SPECIES_V596.mauler.unlock,froststalker:11,embermaw:13,
  bileback:NEW_MONSTER_SPECIES_V596.bileback.unlock
 });
-const CAMPAIGN_ENEMY_ROSTERS=[
- ['crawler','runner'],
- ['crawler','runner','brute'],
- ['crawler','runner','brute'],
- ['crawler','runner','spitter'],
- ['crawler','brute','spitter','warden'],
- ['crawler','runner','spitter','ripper'],
- ['crawler','brute','spitter'],
- ['crawler','warden','spitter','symbiote'],
- ['crawler','runner','ripper','spitter','symbiote'],
- ['crawler','brute','spitter','mauler'],
- ['crawler','runner','spitter','froststalker'],
- ['crawler','ripper','warden','spitter','froststalker'],
- ['crawler','brute','spitter','embermaw'],
- ['crawler','runner','mauler','spitter','embermaw'],
- ['crawler','warden','bileback']
-].map(Object.freeze);
+/* V764: stage 1-15 rosters follow the user's table (2026-12-01): [types from the start, types added later].
+   Added types join after the existing roster interval; no other type is fielded by the ordinary schedule. */
+const CAMPAIGN_ENEMY_PLAN_V764=[
+ [['crawler'],['runner']],
+ [['crawler','runner'],['brute']],
+ [['crawler','runner','brute'],[]],
+ [['crawler','runner'],['spitter']],
+ [['crawler','brute','spitter'],['warden']],
+ [['crawler','runner','spitter'],['ripper']],
+ [['crawler','brute','spitter'],[]],
+ [['crawler','warden','spitter'],['symbiote']],
+ [['runner','ripper','spitter','symbiote'],[]],
+ [['crawler','brute','spitter'],['mauler']],
+ [['crawler','runner','spitter'],['froststalker']],
+ [['ripper','warden','spitter','froststalker'],[]],
+ [['crawler','brute','spitter'],['embermaw']],
+ [['runner','mauler','spitter','embermaw'],[]],
+ [['crawler','warden'],['bileback']]
+];
+const CAMPAIGN_ENEMY_ROSTERS=CAMPAIGN_ENEMY_PLAN_V764.map(([start,added])=>Object.freeze([...start,...added]));
+const CAMPAIGN_ENEMY_OPENING_V764=Object.freeze(CAMPAIGN_ENEMY_PLAN_V764.map(([start])=>start.length));
 const laterEnemyRosters=new Map();
 
 function unlockedEnemyTypes(stage){
@@ -2081,7 +2085,9 @@ function stageEnemyRoster(stage){
 function stageEnemyTypesAt(stage=meta.stage||1,seconds=t){
  const s=Math.max(1,Math.trunc(Number(stage)||1));
  const roster=stageEnemyRoster(s);
- const opening=s>1&&roster[1]==='runner'?2:1;
+ /* V764: stages 16+ field every assigned type from the start. */
+ if(s>CAMPAIGN_ENEMY_ROSTERS.length)return roster;
+ const opening=CAMPAIGN_ENEMY_OPENING_V764[s-1];
  const count=opening+Math.floor(Math.max(0,seconds)/ORDINARY_ROSTER_INTERVAL);
  return count>=roster.length?roster:roster.slice(0,count);
 }
@@ -2566,7 +2572,8 @@ function enemyAppearanceAssetV516(key){
 }
 function assignEnemyAppearanceV516(e,stage){
  if(e.finalBoss||e.type==='boss'||(enemyCombatTypeV596(e.type)!=='crawler'&&e.type!=='warden'))return;
- e.visualSetV516=stage>=LEGACY_ENEMY_STAGE_V516&&++enemyAppearanceCountV516[e.type]%2===0?'legacy':'base';
+ /* V764: the legacy (variant) crawler/warden art is in no stage roster; codex/test spawns still set it explicitly. */
+ e.visualSetV516='base';
 }
 function prepareApprovedEnemySurfaceV516(im){
  // Uploaded RGB references have an opaque black exterior. Remove ONLY exact black
@@ -8441,7 +8448,7 @@ function drawPlayer(shadowOnly=false){
  if(hitBlink&&blinkAlpha===1){ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.34;for(const p of parts){const im=ART[p.key],m=shadowMaskV421(im);if(!m)continue;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);const q=p.size/Math.max(m.w,m.h);ctx.filter='brightness(0) invert(1)';ctx.drawImage(m.hard,(-m.w/2-m.pad)*q,(-m.h/2-m.pad)*q,(m.w+m.pad*2)*q,(m.h+m.pad*2)*q);ctx.restore();}ctx.restore();}
  ctx.restore();
  if(frenzy>0)stamp('vfx/core_ring',player.x,player.y,bodySize*1.4,t*.3,.33);
- if((player.shieldHP||0)>0){ctx.save();ctx.strokeStyle='#81ddff';ctx.globalAlpha=.66;ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(player.x,player.y,Math.max(53*playerWorldScaleV603(),player.r*2.1),0,TAU);ctx.stroke();ctx.restore();}
+ /* V765: shield ring moved to drawPlayerShieldV765 (drawn once over the whole body) */
 }
 
 function gainRouteMastery(){
@@ -15881,7 +15888,7 @@ const playerLegacyDrawV586=drawPlayer;drawPlayer=function(shadowOnly=false){
  const blink=hitBlinkAlpha(player.hurtBlink||0);
  drawSpriteImage(frame,player.x,player.y,size,pose.rotation,blink,0,pose.facing,1);
  if(frenzy>0)stamp('vfx/core_ring',player.x,player.y,64,t*.3,.25);
- if((player.shieldHP||0)>0){ctx.save();ctx.strokeStyle='#81ddff';ctx.globalAlpha=.66;ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(player.x,player.y,Math.max(53*playerWorldScaleV603(),player.r*2.1),0,TAU);ctx.stroke();ctx.restore();}
+ /* V765: shield ring moved to drawPlayerShieldV765 (drawn once over the whole body) */
 };
 playerWeaponLabelsV586();
 updateAbilityUI();
@@ -16012,7 +16019,7 @@ drawPlayer=function(shadowOnly=false){
  const blink=hitBlinkAlpha(player.hurtBlink||0);
  drawSpriteImage(frame,player.x,player.y,size,pose.rotation,blink,0,pose.facing,1);drawArmItemsV589(a,blink);
  if(frenzy>0)stamp('vfx/core_ring',player.x,player.y,64,t*.3,.25);
- if((player.shieldHP||0)>0){ctx.save();ctx.strokeStyle='#81ddff';ctx.globalAlpha=.66;ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(player.x,player.y,Math.max(53*playerWorldScaleV603(),player.r*2.1),0,TAU);ctx.stroke();ctx.restore();}
+ /* V765: shield ring moved to drawPlayerShieldV765 (drawn once over the whole body) */
 };
 const armBareLabelsV589=playerWeaponLabelsV586;
 playerWeaponLabelsV586=function(){
@@ -17435,7 +17442,7 @@ function mutantDrawV599(shadowOnly=false){
  });ctx.restore();
  if(armItemModeV589()!=='bare'&&armItemsV589.ready)drawArmItemsV589(playerBodyAngleV590(),blink);
  if(frenzy>0)stamp('vfx/core_ring',player.x,player.y,64*playerWorldScaleV603(),t*.3,.25);
- if((player.shieldHP||0)>0){ctx.save();ctx.strokeStyle='#81ddff';ctx.globalAlpha=.66;ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(player.x,player.y,Math.max(53*playerWorldScaleV603(),player.r*2.1),0,TAU);ctx.stroke();ctx.restore();}
+ /* V765: shield ring moved to drawPlayerShieldV765 (drawn once over the whole body) */
  drawOrganAttacksV598();m.renders++;
 }
 function mutantPreviewV599(mode='bare',size=1536){
@@ -17891,7 +17898,7 @@ function bioDrawV625(shadowOnly=false){
  if(armItemsV589.ready)dual.effect(1);
  ctx.restore();
  if(frenzy>0)stamp('vfx/core_ring',player.x,player.y,64*playerWorldScaleV603(),t*.3,.25);
- if((player.shieldHP||0)>0){ctx.save();ctx.strokeStyle='#81ddff';ctx.globalAlpha=.66;ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(player.x,player.y,Math.max(53*playerWorldScaleV603(),player.r*2.1),0,TAU);ctx.stroke();ctx.restore();}
+ /* V765: shield ring moved to drawPlayerShieldV765 (drawn once over the whole body) */
  drawOrganAttacksV598();bioV625.renders++;
 }
 function bioPreviewV625(mode='bare',size=1536,surface=bioCoreSurfaceV750()){
@@ -20199,6 +20206,38 @@ if(GP04_QA_ENABLED_V661&&window.__EVOLVE_GP05_QA_V662__){
  else attachAutoUIV665();
 }
 /* EVOLVE V665 AUTORECORD INTEGRATION END */
+
+/* V765 (CLAUDE-SHIELD-BUBBLE-20261201): shield capsule barrier art.
+   - Hex glass bubble image instead of the plain sky-blue ring.
+   - Drawn once after the whole player draw (core body, worn arms, core theme),
+     so the core reads as sitting inside the bubble.
+   - Sized to the core body only (core + legs, 23.3 world units at start scale .7,
+     measured over walk/turn frames); weapon arms may reach outside.
+   - Same visibility rule as the ring it replaces: shieldHP > 0.
+   - If the image cannot load, the previous ring is drawn instead. */
+const shieldArtV765=Object.freeze({path:'assets/21e57b2cfc282c8b01bc1e6e1bab9884206f0fab0d319afeae9bab7dddfd08c9.webp',sha256:'21e57b2cfc282c8b01bc1e6e1bab9884206f0fab0d319afeae9bab7dddfd08c9',bytes:182276,size:512,halfPerScale:42});
+const shieldImageV765=new Image();let shieldStateV765='loading';
+shieldImageV765.decoding='async';
+shieldImageV765.onload=()=>{shieldStateV765=shieldImageV765.naturalWidth?'ready':'error';};
+shieldImageV765.onerror=()=>{shieldStateV765='error';console.warn('EVOLVE V765 shield image failed; using the previous ring');};
+shieldImageV765.src=shieldArtV765.path;
+function drawPlayerShieldV765(){
+ if(!((player.shieldHP||0)>0))return;
+ const s=playerWorldScaleV603();
+ ctx.save();ctx.globalCompositeOperation='source-over';ctx.shadowBlur=0;ctx.shadowColor='rgba(0,0,0,0)';
+ if(shieldStateV765==='ready'){
+  const half=Math.max(shieldArtV765.halfPerScale*s,player.r*3);
+  ctx.globalAlpha=1;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  ctx.drawImage(shieldImageV765,player.x-half,player.y-half,half*2,half*2);
+ }else{
+  ctx.strokeStyle='#81ddff';ctx.globalAlpha=.66;ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(player.x,player.y,Math.max(53*s,player.r*2.1),0,TAU);ctx.stroke();
+ }
+ ctx.restore();
+}
+const shieldDrawBaseV765=drawPlayer;
+drawPlayer=function(shadowOnly=false){const out=shieldDrawBaseV765(shadowOnly);if(!shadowOnly)drawPlayerShieldV765();return out;};
+if(new URLSearchParams(location.search).get('evolveQA')==='1')window.__EVOLVE_SHIELD_V765__={read:()=>({state:shieldStateV765,shieldHP:player.shieldHP||0,half:+(shieldArtV765.halfPerScale*playerWorldScaleV603()).toFixed(3),scale:playerWorldScaleV603(),path:shieldArtV765.path})};
+
 
 })();
 
