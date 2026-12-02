@@ -7584,5 +7584,11 @@
     "kind": "image",
     "path": "assets/b908ec8784c34e37328506dec69d1d02e3dcda1abecf5971028a5e4699d88650.webp",
     "sha256": "b908ec8784c34e37328506dec69d1d02e3dcda1abecf5971028a5e4699d88650"
+  },
+  {
+    "bytes": 2056329,
+    "kind": "game-code",
+    "path": "assets/40a421f29e0a03a22ddc7db794652b914bfa2b38ab0f4558a89f23ae1d729418.js",
+    "sha256": "40a421f29e0a03a22ddc7db794652b914bfa2b38ab0f4558a89f23ae1d729418"
   }
 ]
