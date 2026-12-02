@@ -7608,5 +7608,11 @@
     "kind": "game-code",
     "path": "assets/6e49d88c7733513aa2cb45d8c3845befcc3baf9216e0b38a826e6a3f8fe6e6d5.js",
     "sha256": "6e49d88c7733513aa2cb45d8c3845befcc3baf9216e0b38a826e6a3f8fe6e6d5"
+  },
+  {
+    "bytes": 2060250,
+    "kind": "game-code",
+    "path": "assets/df142a3dbb346823c0852cddbc35349f434900e4c0e290b554225ee113bc233c.js",
+    "sha256": "df142a3dbb346823c0852cddbc35349f434900e4c0e290b554225ee113bc233c"
   }
 ]
