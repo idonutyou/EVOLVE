@@ -7590,5 +7590,23 @@
     "kind": "game-code",
     "path": "assets/40a421f29e0a03a22ddc7db794652b914bfa2b38ab0f4558a89f23ae1d729418.js",
     "sha256": "40a421f29e0a03a22ddc7db794652b914bfa2b38ab0f4558a89f23ae1d729418"
+  },
+  {
+    "bytes": 368106,
+    "kind": "image",
+    "path": "assets/e891a8084d7f0442e0aa10071b182ef9bc9c0b7e99b3382564a02bdc81d0252e.webp",
+    "sha256": "e891a8084d7f0442e0aa10071b182ef9bc9c0b7e99b3382564a02bdc81d0252e"
+  },
+  {
+    "bytes": 70994,
+    "kind": "image",
+    "path": "assets/6f06e1622a55484e6687e854a13811f2019aa2664a006222fd8f7fba6fa67748.webp",
+    "sha256": "6f06e1622a55484e6687e854a13811f2019aa2664a006222fd8f7fba6fa67748"
+  },
+  {
+    "bytes": 2055762,
+    "kind": "game-code",
+    "path": "assets/6e49d88c7733513aa2cb45d8c3845befcc3baf9216e0b38a826e6a3f8fe6e6d5.js",
+    "sha256": "6e49d88c7733513aa2cb45d8c3845befcc3baf9216e0b38a826e6a3f8fe6e6d5"
   }
 ]
